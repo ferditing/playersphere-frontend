@@ -6,66 +6,64 @@
 
 @layer base {
   :root {
-    /* Dark sports theme */
-    --background: 222 47% 6%;
-    --foreground: 210 40% 98%;
+    /* Facebook-inspired light theme */
+    --background: 220 14% 96%;
+    --foreground: 222 47% 11%;
 
-    --card: 222 47% 8%;
-    --card-foreground: 210 40% 98%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
 
-    --popover: 222 47% 8%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
 
-    /* Vibrant pitch green */
-    --primary: 145 70% 45%;
-    --primary-foreground: 222 47% 6%;
+    /* Facebook blue */
+    --primary: 214 89% 52%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 222 47% 12%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 220 14% 92%;
+    --secondary-foreground: 222 47% 11%;
 
-    --muted: 222 30% 15%;
-    --muted-foreground: 215 20% 55%;
+    --muted: 220 14% 92%;
+    --muted-foreground: 220 9% 46%;
 
-    /* Electric blue accent */
-    --accent: 200 100% 50%;
-    --accent-foreground: 222 47% 6%;
+    /* Green accent for sports */
+    --accent: 142 70% 45%;
+    --accent-foreground: 0 0% 100%;
 
     --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 222 30% 18%;
-    --input: 222 30% 15%;
-    --ring: 145 70% 45%;
+    --border: 220 13% 87%;
+    --input: 220 13% 87%;
+    --ring: 214 89% 52%;
 
-    --radius: 0.75rem;
+    --radius: 0.5rem;
 
     /* Custom colors */
-    --live: 25 100% 55%;
-    --live-pulse: 25 100% 60%;
+    --live: 0 84% 60%;
+    --live-pulse: 0 84% 55%;
     --gold: 45 100% 50%;
-    --pitch: 145 70% 45%;
-    --pitch-dark: 145 60% 25%;
+    --pitch: 142 70% 45%;
+    --pitch-dark: 142 60% 25%;
+    --fb-blue: 214 89% 52%;
+    --fb-green: 142 70% 45%;
 
     /* Gradients */
-    --gradient-primary: linear-gradient(135deg, hsl(145 70% 45%), hsl(165 70% 40%));
-    --gradient-hero: linear-gradient(180deg, hsl(222 47% 8%) 0%, hsl(222 47% 4%) 100%);
-    --gradient-card: linear-gradient(145deg, hsl(222 47% 10%) 0%, hsl(222 47% 6%) 100%);
-    --gradient-live: linear-gradient(90deg, hsl(25 100% 55%), hsl(35 100% 50%));
-    --gradient-glass: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 100%);
+    --gradient-primary: linear-gradient(135deg, hsl(214 89% 52%), hsl(214 89% 45%));
+    --gradient-hero: linear-gradient(180deg, hsl(214 89% 52%) 0%, hsl(214 89% 42%) 100%);
 
     /* Shadows */
-    --shadow-glow: 0 0 40px rgba(34, 197, 94, 0.15);
-    --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.3);
-    --shadow-live: 0 0 20px rgba(255, 149, 0, 0.4);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.1);
+    --shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.15);
 
-    --sidebar-background: 222 47% 6%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 145 70% 45%;
-    --sidebar-primary-foreground: 222 47% 6%;
-    --sidebar-accent: 222 47% 12%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 222 30% 18%;
-    --sidebar-ring: 145 70% 45%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 222 47% 11%;
+    --sidebar-primary: 214 89% 52%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 14% 92%;
+    --sidebar-accent-foreground: 222 47% 11%;
+    --sidebar-border: 220 13% 87%;
+    --sidebar-ring: 214 89% 52%;
   }
 
   .dark {
@@ -75,19 +73,19 @@
     --card-foreground: 210 40% 98%;
     --popover: 222 47% 8%;
     --popover-foreground: 210 40% 98%;
-    --primary: 145 70% 45%;
-    --primary-foreground: 222 47% 6%;
+    --primary: 214 89% 52%;
+    --primary-foreground: 0 0% 100%;
     --secondary: 222 47% 12%;
     --secondary-foreground: 210 40% 98%;
     --muted: 222 30% 15%;
     --muted-foreground: 215 20% 55%;
-    --accent: 200 100% 50%;
-    --accent-foreground: 222 47% 6%;
+    --accent: 142 70% 45%;
+    --accent-foreground: 0 0% 100%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
     --border: 222 30% 18%;
     --input: 222 30% 15%;
-    --ring: 145 70% 45%;
+    --ring: 214 89% 52%;
   }
 }
 
@@ -114,9 +112,7 @@
 
 @layer components {
   .glass-card {
-    background: var(--gradient-glass);
-    backdrop-filter: blur(20px);
-    border: 1px solid hsl(var(--border));
+    @apply bg-card rounded-lg shadow-sm border border-border;
   }
 
   .gradient-primary {
@@ -127,24 +123,12 @@
     background: var(--gradient-hero);
   }
 
-  .gradient-card {
-    background: var(--gradient-card);
-  }
-
-  .gradient-live {
-    background: var(--gradient-live);
-  }
-
-  .shadow-glow {
-    box-shadow: var(--shadow-glow);
-  }
-
   .shadow-card {
     box-shadow: var(--shadow-card);
   }
 
-  .shadow-live {
-    box-shadow: var(--shadow-live);
+  .shadow-hover {
+    box-shadow: var(--shadow-hover);
   }
 
   .text-gradient {
@@ -158,8 +142,20 @@
     animation: livePulse 2s ease-in-out infinite;
   }
 
-  .score-glow {
-    text-shadow: 0 0 20px hsl(var(--primary) / 0.5);
+  .nav-icon {
+    @apply flex items-center justify-center w-12 h-12 rounded-lg hover:bg-secondary transition-colors cursor-pointer;
+  }
+
+  .nav-icon-active {
+    @apply text-primary border-b-2 border-primary;
+  }
+
+  .sidebar-item {
+    @apply flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-secondary transition-colors cursor-pointer;
+  }
+
+  .story-card {
+    @apply relative w-28 h-48 rounded-xl overflow-hidden cursor-pointer transition-transform hover:scale-105;
   }
 }
 
@@ -191,20 +187,11 @@
     to { opacity: 1; }
   }
 
-  @keyframes ticker {
-    0% { transform: translateX(0); }
-    100% { transform: translateX(-50%); }
-  }
-
   .animate-slide-in {
     animation: slideIn 0.4s ease-out forwards;
   }
 
   .animate-fade-in {
     animation: fadeIn 0.3s ease-out forwards;
-  }
-
-  .animate-ticker {
-    animation: ticker 30s linear infinite;
   }
 }
