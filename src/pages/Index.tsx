@@ -1,9 +1,7 @@
 import Header from "@/components/Header";
-import LiveScoresTicker from "@/components/LiveScoresTicker";
-import HeroSection from "@/components/HeroSection";
+import LeftSidebar from "@/components/LeftSidebar";
+import RightSidebar from "@/components/RightSidebar";
 import MainFeed from "@/components/MainFeed";
-import Sidebar from "@/components/Sidebar";
-import Footer from "@/components/Footer";
 
 const Index = () => {
   return (
@@ -11,30 +9,23 @@ const Index = () => {
       <Header />
       
       {/* Spacer for fixed header */}
-      <div className="h-16" />
+      <div className="h-14 md:h-14" />
+      {/* Extra spacer for mobile nav */}
+      <div className="h-12 md:h-0" />
       
-      {/* Live Scores Ticker */}
-      <LiveScoresTicker />
-      
-      {/* Hero Section */}
-      <HeroSection />
-      
-      {/* Main Content */}
-      <main className="container mx-auto px-4 py-8">
-        <div className="grid lg:grid-cols-3 gap-8">
-          {/* Main Feed - 2/3 width */}
-          <div className="lg:col-span-2">
-            <MainFeed />
-          </div>
-          
-          {/* Sidebar - 1/3 width */}
-          <div className="hidden lg:block">
-            <Sidebar />
-          </div>
-        </div>
-      </main>
-      
-      <Footer />
+      {/* Main Layout */}
+      <div className="flex">
+        {/* Left Sidebar */}
+        <LeftSidebar />
+        
+        {/* Main Content */}
+        <main className="flex-1 lg:ml-[280px] xl:mr-[280px] px-4 py-4">
+          <MainFeed />
+        </main>
+        
+        {/* Right Sidebar */}
+        <RightSidebar />
+      </div>
     </div>
   );
 };
