@@ -20,6 +20,7 @@ import MatchesPage from "./pages/dashboard/Matches";
 import MatchRequestsPage from "./pages/dashboard/MatchRequests";
 import StatsPage from "./pages/dashboard/Stats";
 import SettingsPage from "./pages/dashboard/Settings";
+import MessagesPage from "./pages/Messages";
 
 import NotFound from "./pages/NotFound";
 
@@ -58,6 +59,7 @@ const AppRoutes = () => {
       <Route path="/dashboard/match-requests" element={<ProtectedRoute><MatchRequestsPage /></ProtectedRoute>} />
       <Route path="/dashboard/stats" element={<ProtectedRoute><StatsPage /></ProtectedRoute>} />
       <Route path="/dashboard/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+      <Route path="/dashboard/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
 
       <Route path="*" element={<NotFound />} />
     </Routes>

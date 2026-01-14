@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import AuthLayout from '@/components/layout/AuthLayout';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email'),
@@ -54,30 +55,18 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background flex">
-      {/* Left Side - Branding */}
-      <div className="hidden lg:flex lg:flex-1 bg-primary items-center justify-center p-12">
-        <div className="text-center text-primary-foreground">
-          <div className="w-24 h-24 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-6">
-            <span className="font-display text-5xl">PS</span>
-          </div>
-          <h1 className="font-display text-5xl mb-4">PlayerSphere</h1>
-          <p className="text-xl opacity-90 max-w-md">
-            Your Football Life, Connected. Play, Post, Progress.
-          </p>
+    <AuthLayout>
+      <div className="w-full max-w-md">
+        {/* Mobile Logo */}
+        <div className="lg:hidden text-center mb-8">
+          <h1 className="font-display text-3xl text-primary font-bold">PlayerSphere</h1>
         </div>
-      </div>
 
-      {/* Right Side - Login Form */}
-      <div className="flex-1 flex items-center justify-center p-8">
-        <div className="w-full max-w-md">
-          <div className="text-center mb-8">
-            <div className="lg:hidden w-16 h-16 rounded-full bg-primary flex items-center justify-center mx-auto mb-4">
-              <span className="font-display text-3xl text-primary-foreground">PS</span>
-            </div>
+        <div className="bg-card rounded-xl p-8 shadow-card border">
+          <div className="text-center mb-6">
             <h2 className="text-2xl font-bold">Coach Login</h2>
-            <p className="text-muted-foreground mt-2">
-              Sign in to manage your teams and players
+            <p className="text-muted-foreground text-sm mt-1">
+              Sign in to manage your teams
             </p>
           </div>
 
@@ -144,22 +133,16 @@ const Login = () => {
           </Form>
 
           <div className="mt-6 text-center">
-            <p className="text-muted-foreground">
+            <p className="text-muted-foreground text-sm">
               Don't have an account?{' '}
               <Link to="/signup" className="text-primary hover:underline font-medium">
-                Register as Coach
+                Register
               </Link>
             </p>
           </div>
-
-          <div className="mt-8 pt-8 border-t text-center">
-            <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
-              ← Back to Public Site
-            </Link>
-          </div>
         </div>
       </div>
-    </div>
+    </AuthLayout>
   );
 };
 

@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import AuthLayout from '@/components/layout/AuthLayout';
 
 const KENYA_REGIONS = [
   'Nairobi', 'Mombasa', 'Kisumu', 'Nakuru', 'Eldoret', 'Machakos', 
@@ -84,30 +85,18 @@ const Signup = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background flex">
-      {/* Left Side - Branding */}
-      <div className="hidden lg:flex lg:w-1/3 bg-primary items-center justify-center p-12">
-        <div className="text-center text-primary-foreground">
-          <div className="w-20 h-20 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-6">
-            <span className="font-display text-4xl">PS</span>
-          </div>
-          <h1 className="font-display text-4xl mb-4">PlayerSphere</h1>
-          <p className="text-lg opacity-90">
-            Register as a coach to manage your teams, players, and matches.
-          </p>
+    <AuthLayout>
+      <div className="w-full max-w-lg py-4">
+        {/* Mobile Logo */}
+        <div className="lg:hidden text-center mb-6">
+          <h1 className="font-display text-3xl text-primary font-bold">PlayerSphere</h1>
         </div>
-      </div>
 
-      {/* Right Side - Signup Form */}
-      <div className="flex-1 flex items-center justify-center p-8 overflow-y-auto">
-        <div className="w-full max-w-lg py-8">
-          <div className="text-center mb-8">
-            <div className="lg:hidden w-16 h-16 rounded-full bg-primary flex items-center justify-center mx-auto mb-4">
-              <span className="font-display text-3xl text-primary-foreground">PS</span>
-            </div>
+        <div className="bg-card rounded-xl p-6 md:p-8 shadow-card border">
+          <div className="text-center mb-6">
             <h2 className="text-2xl font-bold">Coach Registration</h2>
-            <p className="text-muted-foreground mt-2">
-              Create your account to start managing your football teams
+            <p className="text-muted-foreground text-sm mt-1">
+              Create your account to get started
             </p>
           </div>
 
@@ -149,7 +138,7 @@ const Signup = () => {
                   name="phone"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Phone Number *</FormLabel>
+                      <FormLabel>Phone *</FormLabel>
                       <FormControl>
                         <Input placeholder="+254 7XX XXX XXX" {...field} />
                       </FormControl>
@@ -163,9 +152,9 @@ const Signup = () => {
                   name="whatsapp_number"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>WhatsApp Number</FormLabel>
+                      <FormLabel>WhatsApp</FormLabel>
                       <FormControl>
-                        <Input placeholder="Same as phone if empty" {...field} />
+                        <Input placeholder="Same as phone" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -183,7 +172,7 @@ const Signup = () => {
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Select country" />
+                            <SelectValue placeholder="Select" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
@@ -203,11 +192,11 @@ const Signup = () => {
                   name="region"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Region/County</FormLabel>
+                      <FormLabel>Region</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Select region" />
+                            <SelectValue placeholder="Select" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
@@ -226,9 +215,9 @@ const Signup = () => {
                   name="city"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>City/Town</FormLabel>
+                      <FormLabel>City</FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter city" {...field} />
+                        <Input placeholder="City" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -271,7 +260,7 @@ const Signup = () => {
                   name="confirmPassword"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Confirm Password *</FormLabel>
+                      <FormLabel>Confirm *</FormLabel>
                       <FormControl>
                         <Input 
                           type={showPassword ? 'text' : 'password'} 
@@ -291,7 +280,7 @@ const Signup = () => {
                 ) : (
                   <>
                     <UserPlus className="h-4 w-4 mr-2" />
-                    Create Coach Account
+                    Create Account
                   </>
                 )}
               </Button>
@@ -299,22 +288,16 @@ const Signup = () => {
           </Form>
 
           <div className="mt-6 text-center">
-            <p className="text-muted-foreground">
+            <p className="text-muted-foreground text-sm">
               Already have an account?{' '}
               <Link to="/login" className="text-primary hover:underline font-medium">
                 Sign In
               </Link>
             </p>
           </div>
-
-          <div className="mt-8 pt-8 border-t text-center">
-            <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
-              ← Back to Public Site
-            </Link>
-          </div>
         </div>
       </div>
-    </div>
+    </AuthLayout>
   );
 };
 

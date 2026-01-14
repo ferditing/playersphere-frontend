@@ -1,9 +1,15 @@
 import { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, BarChart3, Users, User } from 'lucide-react';
+import { Home, BarChart3, Users, User, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface PublicLayoutProps {
   children: ReactNode;
@@ -12,7 +18,12 @@ interface PublicLayoutProps {
 const PublicLayout = ({ children }: PublicLayoutProps) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, coach } = useAuth();
+  const { user, coach, signOut } = useAuth();
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/');
+  };
 
   const navItems = [
     { path: '/', label: 'Feeds', icon: Home },
@@ -20,18 +31,16 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
     { path: '/player-stats', label: 'Player Stats', icon: Users },
   ];
 
-  const dashboardItems = [
-    { path: '/dashboard', label: 'Dashboard' },
-    { path: '/dashboard/teams', label: 'My Teams' },
-    { path: '/dashboard/players', label: 'Players' },
-    { path: '/dashboard/matches', label: 'Matches' },
-    { path: '/dashboard/match-requests', label: 'Requests' },
-    { path: '/dashboard/stats', label: 'Statistics' },
-    { path: '/dashboard/settings', label: 'Settings' },
-  ];
-
   const isAuthenticated = !!user;
-  const isDashboardRoute = location.pathname.startsWith('/dashboard');
+
+  const getInitials = () => {
+    if (!coach?.full_name) return 'CO';
+    const names = coach.full_name.split(' ');
+    if (names.length >= 2) {
+      return `${names[0][0]}${names[1][0]}`.toUpperCase();
+    }
+    return names[0].slice(0, 2).toUpperCase();
+  };
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -39,9 +48,11 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
       <header className="sticky top-0 z-50 bg-card border-b shadow-card">
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-16">
-            {/* Logo - Just Title */}
+            {/* Logo */}
             <Link to="/" className="flex items-center">
-              <span className="font-display text-2xl text-primary tracking-wide">PlayerSphere</span>
+              <span className="font-display text-2xl md:text-3xl text-primary font-bold tracking-wide">
+                PlayerSphere
+              </span>
             </Link>
 
             {/* Desktop Navigation */}
@@ -69,19 +80,29 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
                 className="profile-btn"
               >
                 <Avatar className="h-8 w-8">
-                  <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                    {coach?.full_name?.slice(0, 2).toUpperCase() || 'CO'}
+                  <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
+                    {getInitials()}
                   </AvatarFallback>
                 </Avatar>
-                <span className="hidden sm:block text-sm font-medium">{coach?.full_name?.split(' ')[0] || 'Coach'}</span>
               </button>
             ) : (
-              <Link to="/login">
-                <Button className="nav-btn nav-btn-active flex items-center gap-2">
-                  <User className="h-4 w-4" />
-                  <span className="hidden sm:inline">Coach Login</span>
-                </Button>
-              </Link>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="rounded-full">
+                    <Avatar className="h-8 w-8">
+                      <AvatarFallback className="bg-muted text-muted-foreground">
+                        <User className="h-4 w-4" />
+                      </AvatarFallback>
+                    </Avatar>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem onClick={() => navigate('/login')}>
+                    <User className="h-4 w-4 mr-2" />
+                    Coach Login
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
           </div>
         </div>
@@ -90,7 +111,7 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
         <div className="md:hidden border-t bg-background/50">
           <div className="container mx-auto px-4 py-2">
             <div className="nav-scroll">
-              {(isDashboardRoute && isAuthenticated ? dashboardItems : navItems).map(({ path, label }) => (
+              {navItems.map(({ path, label }) => (
                 <Link key={path} to={path}>
                   <Button
                     size="sm"
