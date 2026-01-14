@@ -30,17 +30,6 @@ const TeamStatsPage = () => {
   return (
     <PublicLayout>
       <div className="space-y-6">
-        {/* Header */}
-        <div className="bg-card rounded-lg border p-6">
-          <h1 className="text-2xl font-bold flex items-center gap-2 mb-2">
-            <BarChart3 className="h-7 w-7 text-primary" />
-            Team Statistics
-          </h1>
-          <p className="text-muted-foreground">
-            View comprehensive statistics for all registered teams. Use filters to find teams in your area.
-          </p>
-        </div>
-
         {/* Location Filter */}
         <LocationFilter value={locationFilter} onChange={setLocationFilter} />
 

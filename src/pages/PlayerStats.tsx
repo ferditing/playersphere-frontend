@@ -32,17 +32,6 @@ const PlayerStatsPage = () => {
   return (
     <PublicLayout>
       <div className="space-y-6">
-        {/* Header */}
-        <div className="bg-card rounded-lg border p-6">
-          <h1 className="text-2xl font-bold flex items-center gap-2 mb-2">
-            <Users className="h-7 w-7 text-primary" />
-            Player Statistics
-          </h1>
-          <p className="text-muted-foreground">
-            Explore player performance data. Central for transfers and scouting.
-          </p>
-        </div>
-
         {/* Location Filter */}
         <LocationFilter value={locationFilter} onChange={setLocationFilter} />
 
