@@ -1,13 +1,11 @@
 import { useState } from 'react';
-import { Calendar, Trophy, Users, Activity } from 'lucide-react';
+import { Calendar, Trophy } from 'lucide-react';
 import PublicLayout from '@/components/layout/PublicLayout';
 import LocationFilter from '@/components/shared/LocationFilter';
 import MatchCard from '@/components/shared/MatchCard';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import EmptyState from '@/components/shared/EmptyState';
 import { useMatches, useRealtimeMatches } from '@/hooks/useMatches';
-import { useTeams } from '@/hooks/useTeams';
-import { usePlayers } from '@/hooks/usePlayers';
 import type { LocationFilter as LocationFilterType } from '@/types';
 
 const Feeds = () => {
@@ -19,38 +17,12 @@ const Feeds = () => {
   const { data: liveMatches, isLoading: loadingLive } = useMatches('live');
   const { data: upcomingMatches, isLoading: loadingUpcoming } = useMatches('scheduled');
   const { data: pastMatches, isLoading: loadingPast } = useMatches('finished');
-  const { data: teams } = useTeams(locationFilter);
-  const { data: players } = usePlayers(locationFilter);
 
   const isLoading = loadingLive || loadingUpcoming || loadingPast;
 
   return (
     <PublicLayout>
       <div className="space-y-6">
-        {/* Stats Overview */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-card rounded-lg border p-4 text-center">
-            <Trophy className="h-8 w-8 mx-auto mb-2 text-primary" />
-            <p className="text-2xl font-bold">{teams?.length || 0}</p>
-            <p className="text-sm text-muted-foreground">Teams</p>
-          </div>
-          <div className="bg-card rounded-lg border p-4 text-center">
-            <Users className="h-8 w-8 mx-auto mb-2 text-accent" />
-            <p className="text-2xl font-bold">{players?.length || 0}</p>
-            <p className="text-sm text-muted-foreground">Players</p>
-          </div>
-          <div className="bg-card rounded-lg border p-4 text-center">
-            <Activity className="h-8 w-8 mx-auto mb-2 text-destructive" />
-            <p className="text-2xl font-bold">{liveMatches?.length || 0}</p>
-            <p className="text-sm text-muted-foreground">Live Now</p>
-          </div>
-          <div className="bg-card rounded-lg border p-4 text-center">
-            <Calendar className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-            <p className="text-2xl font-bold">{upcomingMatches?.length || 0}</p>
-            <p className="text-sm text-muted-foreground">Upcoming</p>
-          </div>
-        </div>
-
         {/* Location Filter */}
         <LocationFilter value={locationFilter} onChange={setLocationFilter} />
 

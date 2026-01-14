@@ -61,6 +61,13 @@ export default {
         gold: "hsl(var(--gold))",
         pitch: "hsl(var(--pitch))",
         "pitch-dark": "hsl(var(--pitch-dark))",
+        emerald: {
+          50: "hsl(160 80% 95%)",
+          100: "hsl(160 75% 90%)",
+          500: "hsl(160 84% 39%)",
+          600: "hsl(160 70% 30%)",
+          700: "hsl(160 60% 25%)",
+        },
       },
       fontFamily: {
         sans: ['Inter', 'sans-serif'],
