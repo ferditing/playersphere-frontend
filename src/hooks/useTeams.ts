@@ -10,14 +10,15 @@ export function useTeams(filter?: LocationFilter) {
         .from('teams')
         .select('*, coach:coaches(*)');
 
-      if (filter?.country) {
-        query = query.eq('country', filter.country);
+      // Map county to region for database compatibility
+      if (filter?.county) {
+        query = query.eq('region', filter.county);
       }
-      if (filter?.region) {
-        query = query.eq('region', filter.region);
+      if (filter?.constituency) {
+        query = query.eq('city', filter.constituency);
       }
-      if (filter?.city) {
-        query = query.eq('city', filter.city);
+      if (filter?.ward) {
+        query = query.eq('area', filter.ward);
       }
 
       const { data, error } = await query.order('name');

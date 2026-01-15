@@ -22,8 +22,8 @@ const MatchRequestsPage = () => {
       toast({ 
         title: status === 'accepted' ? 'Match Accepted!' : 'Match Declined',
         description: status === 'accepted' 
-          ? 'The match has been scheduled and will appear in your upcoming matches.' 
-          : 'The match request has been declined.'
+          ? 'The match has been scheduled.' 
+          : 'Request declined.'
       });
     } catch (error: any) {
       toast({
@@ -35,104 +35,95 @@ const MatchRequestsPage = () => {
   };
 
   const isLoading = loadingPending || loadingAll;
-
-  // Filter sent requests (where user is requesting coach)
   const sentRequests = allInterests?.filter(i => i.requesting_coach?.user_id === user?.id) || [];
 
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold">Match Requests</h1>
-          <p className="text-muted-foreground">Manage incoming and outgoing match requests</p>
-        </div>
-
         {isLoading ? (
           <LoadingSpinner size="lg" className="py-12" />
         ) : (
-          <div className="space-y-8">
-            {/* Pending Requests */}
-            <section>
-              <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
-                Incoming Requests
-                {pendingInterests && pendingInterests.length > 0 && (
-                  <span className="bg-destructive text-destructive-foreground text-xs px-2 py-0.5 rounded-full">
-                    {pendingInterests.length} pending
-                  </span>
-                )}
-              </h2>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Incoming Requests */}
+            <section className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-bold flex items-center gap-2">
+                  Incoming
+                  {pendingInterests && pendingInterests.length > 0 && (
+                    <span className="bg-destructive text-destructive-foreground text-xs px-2 py-0.5 rounded-full">
+                      {pendingInterests.length}
+                    </span>
+                  )}
+                </h2>
+              </div>
 
               {!pendingInterests || pendingInterests.length === 0 ? (
-                <EmptyState
-                  icon={<Calendar className="h-8 w-8 text-muted-foreground" />}
-                  title="No Pending Requests"
-                  description="You don't have any incoming match requests at the moment."
-                />
+                <div className="bg-card rounded-lg border p-6 text-center">
+                  <Calendar className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">No pending requests</p>
+                </div>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {pendingInterests.map(interest => (
                     <div 
                       key={interest.id} 
-                      className="bg-card rounded-lg border p-6 hover:shadow-md transition-shadow"
+                      className="bg-card rounded-lg border p-4 hover:shadow-md transition-shadow"
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-4">
-                        <div className="space-y-2">
-                          <div className="flex items-center gap-2">
-                            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                              <span className="font-display text-sm text-primary">
-                                {interest.requesting_team?.name?.slice(0, 2).toUpperCase()}
-                              </span>
-                            </div>
-                            <div>
-                              <p className="font-bold">{interest.requesting_team?.name}</p>
-                              <p className="text-sm text-muted-foreground">
-                                wants to play vs <span className="font-medium">{interest.target_team?.name}</span>
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                            <div className="flex items-center gap-1">
-                              <Calendar className="h-4 w-4" />
-                              <span>{format(new Date(interest.proposed_date), 'PPP p')}</span>
-                            </div>
-                            {interest.proposed_venue && (
-                              <div className="flex items-center gap-1">
-                                <MapPin className="h-4 w-4" />
-                                <span>{interest.proposed_venue}</span>
-                              </div>
-                            )}
-                          </div>
-
-                          {interest.message && (
-                            <div className="flex items-start gap-2 mt-2 p-3 bg-secondary/50 rounded-lg">
-                              <MessageSquare className="h-4 w-4 mt-0.5" />
-                              <p className="text-sm">{interest.message}</p>
-                            </div>
-                          )}
-
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                          <span className="font-display text-xs text-primary">
+                            {interest.requesting_team?.name?.slice(0, 2).toUpperCase()}
+                          </span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-sm truncate">{interest.requesting_team?.name}</p>
                           <p className="text-xs text-muted-foreground">
-                            From: {interest.requesting_coach?.full_name}
+                            vs {interest.target_team?.name}
                           </p>
                         </div>
+                      </div>
 
-                        <div className="flex gap-2">
-                          <Button 
-                            variant="outline"
-                            onClick={() => handleRespond(interest.id, 'declined')}
-                            disabled={respondToInterest.isPending}
-                          >
-                            <X className="h-4 w-4 mr-1" />
-                            Decline
-                          </Button>
-                          <Button 
-                            onClick={() => handleRespond(interest.id, 'accepted')}
-                            disabled={respondToInterest.isPending}
-                          >
-                            <Check className="h-4 w-4 mr-1" />
-                            Accept
-                          </Button>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground mb-3">
+                        <div className="flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          <span>{format(new Date(interest.proposed_date), 'MMM d, h:mm a')}</span>
                         </div>
+                        {interest.proposed_venue && (
+                          <div className="flex items-center gap-1">
+                            <MapPin className="h-3 w-3" />
+                            <span>{interest.proposed_venue}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {interest.message && (
+                        <div className="flex items-start gap-2 mb-3 p-2 bg-muted/50 rounded text-xs">
+                          <MessageSquare className="h-3 w-3 mt-0.5 flex-shrink-0" />
+                          <p className="line-clamp-2">{interest.message}</p>
+                        </div>
+                      )}
+
+                      {/* Action Buttons */}
+                      <div className="flex gap-2">
+                        <Button 
+                          size="sm"
+                          variant="outline"
+                          className="flex-1 h-9"
+                          onClick={() => handleRespond(interest.id, 'declined')}
+                          disabled={respondToInterest.isPending}
+                        >
+                          <X className="h-4 w-4 mr-1" />
+                          Decline
+                        </Button>
+                        <Button 
+                          size="sm"
+                          className="flex-1 h-9"
+                          onClick={() => handleRespond(interest.id, 'accepted')}
+                          disabled={respondToInterest.isPending}
+                        >
+                          <Check className="h-4 w-4 mr-1" />
+                          Accept
+                        </Button>
                       </div>
                     </div>
                   ))}
@@ -141,37 +132,36 @@ const MatchRequestsPage = () => {
             </section>
 
             {/* Sent Requests */}
-            <section>
-              <h2 className="text-lg font-bold mb-4">Sent Requests</h2>
+            <section className="space-y-4">
+              <h2 className="font-bold">Sent Requests</h2>
 
               {sentRequests.length === 0 ? (
-                <EmptyState
-                  icon={<Calendar className="h-8 w-8 text-muted-foreground" />}
-                  title="No Sent Requests"
-                  description="You haven't sent any match requests yet."
-                />
+                <div className="bg-card rounded-lg border p-6 text-center">
+                  <Calendar className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">No sent requests</p>
+                </div>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {sentRequests.map(interest => (
                     <div 
                       key={interest.id} 
                       className="bg-card rounded-lg border p-4"
                     >
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="font-medium">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-medium text-sm truncate">
                             {interest.requesting_team?.name} vs {interest.target_team?.name}
                           </p>
-                          <div className="flex items-center gap-4 text-sm text-muted-foreground mt-1">
-                            <span>{format(new Date(interest.proposed_date), 'PPP')}</span>
-                            {interest.proposed_venue && <span>{interest.proposed_venue}</span>}
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                            <span>{format(new Date(interest.proposed_date), 'MMM d')}</span>
+                            {interest.proposed_venue && <span>• {interest.proposed_venue}</span>}
                           </div>
                         </div>
                         <span className={`
-                          px-3 py-1 rounded-full text-xs font-medium
-                          ${interest.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : ''}
-                          ${interest.status === 'accepted' ? 'bg-green-100 text-green-800' : ''}
-                          ${interest.status === 'declined' ? 'bg-red-100 text-red-800' : ''}
+                          px-2 py-1 rounded-full text-xs font-medium flex-shrink-0
+                          ${interest.status === 'pending' ? 'bg-yellow-500/20 text-yellow-700' : ''}
+                          ${interest.status === 'accepted' ? 'bg-green-500/20 text-green-700' : ''}
+                          ${interest.status === 'declined' ? 'bg-red-500/20 text-red-700' : ''}
                         `}>
                           {interest.status.charAt(0).toUpperCase() + interest.status.slice(1)}
                         </span>

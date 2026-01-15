@@ -1,16 +1,15 @@
 import { useState } from 'react';
-import { Users, Target, Award, Calendar } from 'lucide-react';
-import { format, differenceInYears } from 'date-fns';
+import { Users } from 'lucide-react';
+import { differenceInYears } from 'date-fns';
 import PublicLayout from '@/components/layout/PublicLayout';
 import LocationFilter from '@/components/shared/LocationFilter';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import EmptyState from '@/components/shared/EmptyState';
 import { usePlayerStats } from '@/hooks/useStats';
 import { usePlayers } from '@/hooks/usePlayers';
-import type { LocationFilter as LocationFilterType } from '@/types';
 
 const PlayerStatsPage = () => {
-  const [locationFilter, setLocationFilter] = useState<LocationFilterType>({});
+  const [locationFilter, setLocationFilter] = useState<{ county?: string; constituency?: string; ward?: string }>({});
 
   const { data: playerStats, isLoading: loadingStats } = usePlayerStats(locationFilter);
   const { data: players, isLoading: loadingPlayers } = usePlayers(locationFilter);

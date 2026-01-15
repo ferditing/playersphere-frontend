@@ -6,10 +6,9 @@ import MatchCard from '@/components/shared/MatchCard';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import EmptyState from '@/components/shared/EmptyState';
 import { useMatches, useRealtimeMatches } from '@/hooks/useMatches';
-import type { LocationFilter as LocationFilterType } from '@/types';
 
 const Feeds = () => {
-  const [locationFilter, setLocationFilter] = useState<LocationFilterType>({});
+  const [locationFilter, setLocationFilter] = useState<{ county?: string; constituency?: string; ward?: string }>({});
   
   // Enable realtime updates
   useRealtimeMatches();

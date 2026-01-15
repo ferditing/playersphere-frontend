@@ -10,14 +10,15 @@ export function usePlayers(filter?: LocationFilter) {
         .from('players')
         .select('*, team:teams(*)');
 
-      if (filter?.country) {
-        query = query.eq('country', filter.country);
+      // Map county to region for database compatibility
+      if (filter?.county) {
+        query = query.eq('region', filter.county);
       }
-      if (filter?.region) {
-        query = query.eq('region', filter.region);
+      if (filter?.constituency) {
+        query = query.eq('city', filter.constituency);
       }
-      if (filter?.city) {
-        query = query.eq('city', filter.city);
+      if (filter?.ward) {
+        // Players don't have area field, skip this filter
       }
 
       const { data, error } = await query.eq('is_active', true).order('full_name');

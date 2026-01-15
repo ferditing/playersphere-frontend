@@ -18,17 +18,17 @@ export function useTeamStats(filter?: LocationFilter, season?: string) {
 
       if (error) throw error;
 
-      // Filter by location if specified
+      // Filter by location if specified (mapping county to region)
       let filteredData = data as (TeamStats & { team: any })[];
       
-      if (filter?.country) {
-        filteredData = filteredData.filter(s => s.team?.country === filter.country);
+      if (filter?.county) {
+        filteredData = filteredData.filter(s => s.team?.region === filter.county);
       }
-      if (filter?.region) {
-        filteredData = filteredData.filter(s => s.team?.region === filter.region);
+      if (filter?.constituency) {
+        filteredData = filteredData.filter(s => s.team?.city === filter.constituency);
       }
-      if (filter?.city) {
-        filteredData = filteredData.filter(s => s.team?.city === filter.city);
+      if (filter?.ward) {
+        filteredData = filteredData.filter(s => s.team?.area === filter.ward);
       }
 
       return filteredData as TeamStats[];
@@ -52,17 +52,17 @@ export function usePlayerStats(filter?: LocationFilter, season?: string) {
 
       if (error) throw error;
 
-      // Filter by location if specified
+      // Filter by location if specified (mapping county to region)
       let filteredData = data as (PlayerStats & { player: any })[];
       
-      if (filter?.country) {
-        filteredData = filteredData.filter(s => s.player?.country === filter.country);
+      if (filter?.county) {
+        filteredData = filteredData.filter(s => s.player?.region === filter.county);
       }
-      if (filter?.region) {
-        filteredData = filteredData.filter(s => s.player?.region === filter.region);
+      if (filter?.constituency) {
+        filteredData = filteredData.filter(s => s.player?.city === filter.constituency);
       }
-      if (filter?.city) {
-        filteredData = filteredData.filter(s => s.player?.city === filter.city);
+      if (filter?.ward) {
+        // Players don't have area/ward field
       }
 
       return filteredData as PlayerStats[];

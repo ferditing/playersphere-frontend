@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Plus, Trophy, Pencil, Trash2, MapPin } from 'lucide-react';
+import { Plus, Trophy, Pencil, Trash2, MapPin, Users } from 'lucide-react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import EmptyState from '@/components/shared/EmptyState';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
@@ -14,18 +14,27 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCoachTeams, useCreateTeam, useUpdateTeam, useDeleteTeam } from '@/hooks/useTeams';
+import { useTeamPlayers } from '@/hooks/usePlayers';
+import { getCountyNames, getConstituencies, getWards } from '@/data/kenyaLocations';
 
-const KENYA_REGIONS = [
-  'Nairobi', 'Mombasa', 'Kisumu', 'Nakuru', 'Eldoret', 'Machakos', 
-  'Kiambu', 'Nyeri', 'Kakamega', 'Meru', 'Thika', 'Malindi'
+const TEAM_TYPES = [
+  { value: 'senior', label: 'Senior Team' },
+  { value: 'u21', label: 'Under 21' },
+  { value: 'u18', label: 'Under 18' },
+  { value: 'u16', label: 'Under 16' },
+  { value: 'u14', label: 'Under 14' },
+  { value: 'u12', label: 'Under 12' },
+  { value: 'women', label: 'Women\'s Team' },
+  { value: 'women_u18', label: 'Women Under 18' },
+  { value: 'veterans', label: 'Veterans (35+)' },
 ];
 
 const teamSchema = z.object({
   name: z.string().min(2, 'Team name is required'),
-  country: z.string().default('Kenya'),
-  region: z.string().optional(),
-  city: z.string().optional(),
-  area: z.string().optional(),
+  team_type: z.string().optional(),
+  county: z.string().min(1, 'County is required'),
+  constituency: z.string().optional(),
+  ward: z.string().optional(),
   founded_year: z.number().optional(),
   backup_email_1: z.string().email().optional().or(z.literal('')),
   backup_email_2: z.string().email().optional().or(z.literal('')),
@@ -48,32 +57,39 @@ const TeamsPage = () => {
     resolver: zodResolver(teamSchema),
     defaultValues: {
       name: '',
-      country: 'Kenya',
-      region: '',
-      city: '',
-      area: '',
+      team_type: '',
+      county: '',
+      constituency: '',
+      ward: '',
       backup_email_1: '',
       backup_email_2: '',
     },
   });
 
+  const selectedCounty = form.watch('county');
+  const selectedConstituency = form.watch('constituency');
+  const constituencies = selectedCounty ? getConstituencies(selectedCounty) : [];
+  const wards = selectedCounty && selectedConstituency ? getWards(selectedCounty, selectedConstituency) : [];
+
   const onSubmit = async (data: TeamForm) => {
     try {
+      const teamData = {
+        name: data.name,
+        country: 'Kenya',
+        region: data.county,
+        city: data.constituency || undefined,
+        area: data.ward || undefined,
+        coach_id: coach!.id,
+        founded_year: data.founded_year || undefined,
+        backup_email_1: data.backup_email_1 || undefined,
+        backup_email_2: data.backup_email_2 || undefined,
+      };
+
       if (editingTeam) {
-        await updateTeam.mutateAsync({ id: editingTeam, ...data });
+        await updateTeam.mutateAsync({ id: editingTeam, ...teamData });
         toast({ title: 'Team updated successfully!' });
       } else {
-        await createTeam.mutateAsync({
-          name: data.name,
-          country: data.country,
-          region: data.region,
-          city: data.city,
-          area: data.area,
-          coach_id: coach!.id,
-          founded_year: data.founded_year || undefined,
-          backup_email_1: data.backup_email_1 || undefined,
-          backup_email_2: data.backup_email_2 || undefined,
-        });
+        await createTeam.mutateAsync(teamData);
         toast({ title: 'Team created successfully!' });
       }
       setDialogOpen(false);
@@ -92,10 +108,10 @@ const TeamsPage = () => {
     setEditingTeam(team.id);
     form.reset({
       name: team.name,
-      country: team.country,
-      region: team.region || '',
-      city: team.city || '',
-      area: team.area || '',
+      team_type: '',
+      county: team.region || '',
+      constituency: team.city || '',
+      ward: team.area || '',
       founded_year: team.founded_year,
       backup_email_1: team.backup_email_1 || '',
       backup_email_2: team.backup_email_2 || '',
@@ -129,10 +145,7 @@ const TeamsPage = () => {
       <div className="space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">My Teams</h1>
-            <p className="text-muted-foreground">Manage your football teams</p>
-          </div>
+          <div />
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
               <Button onClick={() => { setEditingTeam(null); form.reset(); }}>
@@ -140,7 +153,7 @@ const TeamsPage = () => {
                 Add Team
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-lg">
+            <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>{editingTeam ? 'Edit Team' : 'Create New Team'}</DialogTitle>
               </DialogHeader>
@@ -160,45 +173,58 @@ const TeamsPage = () => {
                     )}
                   />
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <FormField
-                      control={form.control}
-                      name="country"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Country</FormLabel>
-                          <Select onValueChange={field.onChange} value={field.value}>
-                            <FormControl>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select country" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              <SelectItem value="Kenya">Kenya</SelectItem>
-                              <SelectItem value="Uganda">Uganda</SelectItem>
-                              <SelectItem value="Tanzania">Tanzania</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                  <FormField
+                    control={form.control}
+                    name="team_type"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Team Type</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select team type" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {TEAM_TYPES.map(type => (
+                              <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
+                  {/* Location Hierarchy */}
+                  <div className="space-y-3 p-3 bg-muted/50 rounded-lg">
+                    <p className="text-sm font-medium flex items-center gap-2">
+                      <MapPin className="h-4 w-4" />
+                      Team Location
+                    </p>
+                    
                     <FormField
                       control={form.control}
-                      name="region"
+                      name="county"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Region/County</FormLabel>
-                          <Select onValueChange={field.onChange} value={field.value}>
+                          <FormLabel>County *</FormLabel>
+                          <Select 
+                            onValueChange={(val) => {
+                              field.onChange(val);
+                              form.setValue('constituency', '');
+                              form.setValue('ward', '');
+                            }} 
+                            value={field.value}
+                          >
                             <FormControl>
                               <SelectTrigger>
-                                <SelectValue placeholder="Select region" />
+                                <SelectValue placeholder="Select county" />
                               </SelectTrigger>
                             </FormControl>
-                            <SelectContent>
-                              {KENYA_REGIONS.map(r => (
-                                <SelectItem key={r} value={r}>{r}</SelectItem>
+                            <SelectContent className="max-h-[300px]">
+                              {getCountyNames().map(county => (
+                                <SelectItem key={county} value={county}>{county}</SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
@@ -206,42 +232,82 @@ const TeamsPage = () => {
                         </FormItem>
                       )}
                     />
+
+                    {selectedCounty && constituencies.length > 0 && (
+                      <FormField
+                        control={form.control}
+                        name="constituency"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Constituency</FormLabel>
+                            <Select 
+                              onValueChange={(val) => {
+                                field.onChange(val);
+                                form.setValue('ward', '');
+                              }} 
+                              value={field.value}
+                            >
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select constituency" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent className="max-h-[300px]">
+                                {constituencies.map(c => (
+                                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
+
+                    {selectedConstituency && wards.length > 0 && (
+                      <FormField
+                        control={form.control}
+                        name="ward"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Ward</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select ward" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent className="max-h-[300px]">
+                                {wards.map(ward => (
+                                  <SelectItem key={ward} value={ward}>{ward}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <FormField
-                      control={form.control}
-                      name="city"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>City/Town</FormLabel>
-                          <FormControl>
-                            <Input placeholder="e.g., Nairobi" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name="founded_year"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Founded Year</FormLabel>
-                          <FormControl>
-                            <Input 
-                              type="number" 
-                              placeholder="e.g., 2020" 
-                              {...field}
-                              onChange={e => field.onChange(e.target.value ? parseInt(e.target.value) : undefined)}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
+                  <FormField
+                    control={form.control}
+                    name="founded_year"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Founded Year</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="number" 
+                            placeholder="e.g., 2020" 
+                            {...field}
+                            onChange={e => field.onChange(e.target.value ? parseInt(e.target.value) : undefined)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
                   <div className="space-y-2">
                     <p className="text-sm font-medium">Backup Emails (for coach transfer)</p>
@@ -303,36 +369,63 @@ const TeamsPage = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {teams.map(team => (
-              <div key={team.id} className="bg-card rounded-lg border p-6 hover:shadow-md transition-shadow">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center">
-                    <span className="font-display text-2xl text-primary">
-                      {team.name.slice(0, 2).toUpperCase()}
-                    </span>
-                  </div>
-                  <div className="flex gap-1">
-                    <Button variant="ghost" size="icon" onClick={() => handleEdit(team)}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" onClick={() => handleDelete(team.id)}>
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  </div>
-                </div>
-                <h3 className="font-bold text-lg mb-1">{team.name}</h3>
-                <div className="flex items-center gap-1 text-sm text-muted-foreground mb-4">
-                  <MapPin className="h-3 w-3" />
-                  <span>{team.city || team.region}, {team.country}</span>
-                </div>
-                {team.founded_year && (
-                  <p className="text-xs text-muted-foreground">Est. {team.founded_year}</p>
-                )}
-              </div>
+              <TeamCard 
+                key={team.id} 
+                team={team} 
+                onEdit={handleEdit} 
+                onDelete={handleDelete} 
+              />
             ))}
           </div>
         )}
       </div>
     </DashboardLayout>
+  );
+};
+
+// Separate component for team card with player count
+const TeamCard = ({ team, onEdit, onDelete }: { team: any; onEdit: (team: any) => void; onDelete: (id: string) => void }) => {
+  const { data: players } = useTeamPlayers(team.id);
+  const playerCount = players?.length || 0;
+
+  const getLocationDisplay = () => {
+    const parts = [];
+    if (team.area) parts.push(team.area);
+    if (team.city) parts.push(team.city);
+    if (team.region) parts.push(team.region);
+    return parts.length > 0 ? parts.join(', ') : team.country;
+  };
+
+  return (
+    <div className="bg-card rounded-lg border p-6 hover:shadow-md transition-shadow">
+      <div className="flex items-start justify-between mb-4">
+        <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center">
+          <span className="font-display text-2xl text-primary">
+            {team.name.slice(0, 2).toUpperCase()}
+          </span>
+        </div>
+        <div className="flex gap-1">
+          <Button variant="ghost" size="icon" onClick={() => onEdit(team)}>
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => onDelete(team.id)}>
+            <Trash2 className="h-4 w-4 text-destructive" />
+          </Button>
+        </div>
+      </div>
+      <h3 className="font-bold text-lg mb-1">{team.name}</h3>
+      <div className="flex items-center gap-1 text-sm text-muted-foreground mb-2">
+        <MapPin className="h-3 w-3" />
+        <span className="truncate">{getLocationDisplay()}</span>
+      </div>
+      <div className="flex items-center gap-1 text-sm text-muted-foreground mb-2">
+        <Users className="h-3 w-3" />
+        <span>{playerCount} player{playerCount !== 1 ? 's' : ''}</span>
+      </div>
+      {team.founded_year && (
+        <p className="text-xs text-muted-foreground">Est. {team.founded_year}</p>
+      )}
+    </div>
   );
 };
 
