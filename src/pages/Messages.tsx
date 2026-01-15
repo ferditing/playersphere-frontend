@@ -1,91 +1,99 @@
-import { useState } from 'react';
-import { Send, ArrowLeft, Search, MapPin, Filter } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Send, ArrowLeft, Search, MapPin, Filter, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import DashboardLayout from '@/components/layout/DashboardLayout';
+import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTeams } from '@/hooks/useTeams';
+import { useConversations, useMessages, useSendMessage, useRealtimeMessages, useMarkAsRead } from '@/hooks/useMessages';
 import { getCountyNames } from '@/data/kenyaLocations';
-
-interface Message {
-  id: string;
-  content: string;
-  sender: 'me' | 'other';
-  timestamp: Date;
-  senderName?: string;
-}
-
-interface Conversation {
-  id: string;
-  name: string;
-  teamName: string;
-  location: string;
-  lastMessage: string;
-  unread: number;
-  avatar: string;
-}
+import { format } from 'date-fns';
 
 const Messages = () => {
   const { coach } = useAuth();
-  const [selectedConversation, setSelectedConversation] = useState<string | null>(null);
+  const [selectedCoachId, setSelectedCoachId] = useState<string | null>(null);
   const [messageInput, setMessageInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [countyFilter, setCountyFilter] = useState<string>('');
   const [showFilters, setShowFilters] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Fetch all teams for finding coaches to message
-  const { data: allTeams } = useTeams({ county: countyFilter || undefined });
+  // Enable realtime
+  useRealtimeMessages(coach?.id);
 
-  const [messages, setMessages] = useState<Message[]>([
-    { id: '1', content: 'Hello! Are you interested in a friendly match next Saturday?', sender: 'other', timestamp: new Date(), senderName: 'Coach Mike' },
-    { id: '2', content: 'Yes! That sounds great. What time works for you?', sender: 'me', timestamp: new Date() },
-    { id: '3', content: 'How about 2 PM at Central Stadium?', sender: 'other', timestamp: new Date(), senderName: 'Coach Mike' },
-  ]);
+  // Fetch data
+  const { data: conversations, isLoading: loadingConversations } = useConversations(coach?.id);
+  const { data: messages, isLoading: loadingMessages } = useMessages(coach?.id, selectedCoachId || undefined);
+  const { data: allTeams, isLoading: loadingTeams } = useTeams({ county: countyFilter || undefined });
+  
+  const sendMessage = useSendMessage();
+  const markAsRead = useMarkAsRead();
 
-  // Mock conversations - in real app these would come from database
-  const conversations: Conversation[] = [
-    { id: '1', name: 'Coach Mike', teamName: 'Eagles FC', location: 'Nairobi', lastMessage: 'How about 2 PM at Central Stadium?', unread: 2, avatar: 'CM' },
-    { id: '2', name: 'Coach Sarah', teamName: 'Lions United', location: 'Mombasa', lastMessage: 'Thanks for the match!', unread: 0, avatar: 'CS' },
-    { id: '3', name: 'Coach David', teamName: 'Thunder FC', location: 'Kisumu', lastMessage: 'We accept the challenge!', unread: 1, avatar: 'CD' },
-  ];
+  // Auto-scroll to bottom when new messages arrive
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
 
-  // Filter conversations by search and county
-  const filteredConversations = conversations.filter(conv => {
+  // Mark messages as read when conversation is opened
+  useEffect(() => {
+    if (messages && coach?.id) {
+      const unreadIds = messages
+        .filter(m => m.recipient_id === coach.id && !m.is_read)
+        .map(m => m.id);
+      
+      if (unreadIds.length > 0) {
+        markAsRead.mutate({ messageIds: unreadIds });
+      }
+    }
+  }, [messages, coach?.id]);
+
+  // Get the currently selected conversation
+  const selectedConversation = conversations?.find(c => c.coach_id === selectedCoachId);
+
+  // Filter conversations by search
+  const filteredConversations = conversations?.filter(conv => {
     const matchesSearch = searchTerm === '' || 
-      conv.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      conv.teamName.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCounty = countyFilter === '' || conv.location === countyFilter;
-    return matchesSearch && matchesCounty;
-  });
+      conv.coach_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (conv.team_name && conv.team_name.toLowerCase().includes(searchTerm.toLowerCase()));
+    return matchesSearch;
+  }) || [];
 
-  // Teams to start new conversations with
+  // Teams available to start new conversations
   const teamsToMessage = allTeams?.filter(team => 
     team.coach_id !== coach?.id && 
+    !conversations?.some(c => c.coach_id === team.coach_id) &&
     (searchTerm === '' || team.name.toLowerCase().includes(searchTerm.toLowerCase()))
   ) || [];
 
-  const handleSendMessage = () => {
-    if (!messageInput.trim()) return;
+  const handleSendMessage = async () => {
+    if (!messageInput.trim() || !coach?.id || !selectedCoachId) return;
     
-    const newMessage: Message = {
-      id: Date.now().toString(),
-      content: messageInput,
-      sender: 'me',
-      timestamp: new Date(),
-    };
-    
-    setMessages([...messages, newMessage]);
-    setMessageInput('');
+    try {
+      await sendMessage.mutateAsync({
+        senderId: coach.id,
+        recipientId: selectedCoachId,
+        content: messageInput.trim()
+      });
+      setMessageInput('');
+    } catch (error) {
+      console.error('Failed to send message:', error);
+    }
+  };
+
+  const handleStartConversation = (coachId: string) => {
+    setSelectedCoachId(coachId);
+    setSearchTerm('');
   };
 
   return (
     <DashboardLayout>
       <div className="h-[calc(100vh-10rem)] bg-card rounded-xl border overflow-hidden flex">
         {/* Conversations List */}
-        <div className={`w-full md:w-80 border-r flex flex-col ${selectedConversation ? 'hidden md:flex' : 'flex'}`}>
+        <div className={`w-full md:w-80 border-r flex flex-col ${selectedCoachId ? 'hidden md:flex' : 'flex'}`}>
           {/* Search & Filter Header */}
           <div className="p-3 border-b space-y-2">
             <div className="flex items-center gap-2">
@@ -125,75 +133,99 @@ const Messages = () => {
           </div>
 
           <ScrollArea className="flex-1">
-            {/* Existing Conversations */}
-            {filteredConversations.length > 0 && (
-              <div className="py-2">
-                <p className="px-3 py-1 text-xs font-medium text-muted-foreground">Recent</p>
-                {filteredConversations.map((conv) => (
-                  <button
-                    key={conv.id}
-                    onClick={() => setSelectedConversation(conv.id)}
-                    className={`w-full p-3 flex items-center gap-3 hover:bg-muted/50 transition-colors border-b ${
-                      selectedConversation === conv.id ? 'bg-primary/5' : ''
-                    }`}
-                  >
-                    <Avatar className="h-10 w-10">
-                      <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                        {conv.avatar}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 text-left min-w-0">
-                      <div className="flex items-center justify-between">
-                        <p className="font-medium text-sm truncate">{conv.name}</p>
-                        {conv.unread > 0 && (
-                          <span className="bg-primary text-primary-foreground text-xs w-5 h-5 rounded-full flex items-center justify-center">
-                            {conv.unread}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-muted-foreground truncate">{conv.teamName} • {conv.location}</p>
-                      <p className="text-xs text-muted-foreground truncate">{conv.lastMessage}</p>
-                    </div>
-                  </button>
-                ))}
+            {loadingConversations ? (
+              <div className="p-4">
+                <LoadingSpinner />
               </div>
-            )}
+            ) : (
+              <>
+                {/* Existing Conversations */}
+                {filteredConversations.length > 0 && (
+                  <div className="py-2">
+                    <p className="px-3 py-1 text-xs font-medium text-muted-foreground">Conversations</p>
+                    {filteredConversations.map((conv) => (
+                      <button
+                        key={conv.coach_id}
+                        onClick={() => setSelectedCoachId(conv.coach_id)}
+                        className={`w-full p-3 flex items-center gap-3 hover:bg-muted/50 transition-colors border-b ${
+                          selectedCoachId === conv.coach_id ? 'bg-primary/5' : ''
+                        }`}
+                      >
+                        <Avatar className="h-10 w-10">
+                          <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                            {conv.coach_name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 text-left min-w-0">
+                          <div className="flex items-center justify-between">
+                            <p className="font-medium text-sm truncate">{conv.coach_name}</p>
+                            {conv.unread_count > 0 && (
+                              <span className="bg-primary text-primary-foreground text-xs w-5 h-5 rounded-full flex items-center justify-center">
+                                {conv.unread_count}
+                              </span>
+                            )}
+                          </div>
+                          {conv.team_name && (
+                            <p className="text-xs text-muted-foreground truncate">
+                              {conv.team_name}{conv.location && ` • ${conv.location}`}
+                            </p>
+                          )}
+                          <p className="text-xs text-muted-foreground truncate">{conv.last_message}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
 
-            {/* Teams to start new conversation */}
-            {searchTerm && teamsToMessage.length > 0 && (
-              <div className="py-2">
-                <p className="px-3 py-1 text-xs font-medium text-muted-foreground">Teams</p>
-                {teamsToMessage.slice(0, 5).map((team) => (
-                  <button
-                    key={team.id}
-                    onClick={() => {
-                      // Start new conversation
-                      setSelectedConversation(`team-${team.id}`);
-                    }}
-                    className="w-full p-3 flex items-center gap-3 hover:bg-muted/50 transition-colors border-b"
-                  >
-                    <Avatar className="h-10 w-10">
-                      <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
-                        {team.name.slice(0, 2).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 text-left min-w-0">
-                      <p className="font-medium text-sm truncate">{team.name}</p>
-                      <p className="text-xs text-muted-foreground flex items-center gap-1">
-                        <MapPin className="h-3 w-3" />
-                        {team.city || team.region || team.country}
-                      </p>
-                    </div>
-                  </button>
-                ))}
-              </div>
+                {/* No conversations yet */}
+                {filteredConversations.length === 0 && !searchTerm && (
+                  <div className="p-4 text-center text-muted-foreground">
+                    <MessageCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                    <p className="text-sm">No conversations yet</p>
+                    <p className="text-xs">Search for a team to start messaging</p>
+                  </div>
+                )}
+
+                {/* Teams to start new conversation */}
+                {searchTerm && teamsToMessage.length > 0 && (
+                  <div className="py-2">
+                    <p className="px-3 py-1 text-xs font-medium text-muted-foreground">Start New Conversation</p>
+                    {teamsToMessage.slice(0, 5).map((team) => (
+                      <button
+                        key={team.id}
+                        onClick={() => handleStartConversation(team.coach_id)}
+                        className="w-full p-3 flex items-center gap-3 hover:bg-muted/50 transition-colors border-b"
+                      >
+                        <Avatar className="h-10 w-10">
+                          <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
+                            {team.name.slice(0, 2).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 text-left min-w-0">
+                          <p className="font-medium text-sm truncate">{team.name}</p>
+                          <p className="text-xs text-muted-foreground flex items-center gap-1">
+                            <MapPin className="h-3 w-3" />
+                            {team.city || team.region || team.country}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {searchTerm && teamsToMessage.length === 0 && filteredConversations.length === 0 && (
+                  <div className="p-4 text-center text-muted-foreground">
+                    <p className="text-sm">No results found</p>
+                  </div>
+                )}
+              </>
             )}
           </ScrollArea>
         </div>
 
         {/* Chat Area */}
-        <div className={`flex-1 flex flex-col ${selectedConversation ? 'flex' : 'hidden md:flex'}`}>
-          {selectedConversation ? (
+        <div className={`flex-1 flex flex-col ${selectedCoachId ? 'flex' : 'hidden md:flex'}`}>
+          {selectedCoachId ? (
             <>
               {/* Chat Header */}
               <div className="p-3 border-b flex items-center gap-3">
@@ -201,45 +233,66 @@ const Messages = () => {
                   variant="ghost"
                   size="icon"
                   className="md:hidden h-8 w-8"
-                  onClick={() => setSelectedConversation(null)}
+                  onClick={() => setSelectedCoachId(null)}
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </Button>
                 <Avatar className="h-9 w-9">
                   <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                    {conversations.find(c => c.id === selectedConversation)?.avatar || 'T'}
+                    {selectedConversation?.coach_name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'C'}
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">
                   <p className="font-medium text-sm truncate">
-                    {conversations.find(c => c.id === selectedConversation)?.name || 'New Conversation'}
+                    {selectedConversation?.coach_name || 'Coach'}
                   </p>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {conversations.find(c => c.id === selectedConversation)?.teamName}
-                  </p>
+                  {selectedConversation?.team_name && (
+                    <p className="text-xs text-muted-foreground truncate">
+                      {selectedConversation.team_name}
+                    </p>
+                  )}
                 </div>
               </div>
 
               {/* Messages */}
               <ScrollArea className="flex-1 p-4">
-                <div className="space-y-3">
-                  {messages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`flex ${msg.sender === 'me' ? 'justify-end' : 'justify-start'}`}
-                    >
-                      <div
-                        className={`max-w-[80%] rounded-2xl px-4 py-2 ${
-                          msg.sender === 'me'
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-muted'
-                        }`}
-                      >
-                        <p className="text-sm">{msg.content}</p>
-                      </div>
+                {loadingMessages ? (
+                  <LoadingSpinner />
+                ) : messages && messages.length > 0 ? (
+                  <div className="space-y-3">
+                    {messages.map((msg) => {
+                      const isMe = msg.sender_id === coach?.id;
+                      return (
+                        <div
+                          key={msg.id}
+                          className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}
+                        >
+                          <div
+                            className={`max-w-[80%] rounded-2xl px-4 py-2 ${
+                              isMe
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-muted'
+                            }`}
+                          >
+                            <p className="text-sm">{msg.content}</p>
+                            <p className={`text-xs mt-1 ${isMe ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
+                              {format(new Date(msg.created_at), 'HH:mm')}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    <div ref={messagesEndRef} />
+                  </div>
+                ) : (
+                  <div className="flex-1 flex items-center justify-center text-muted-foreground h-full">
+                    <div className="text-center">
+                      <MessageCircle className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                      <p className="text-sm">No messages yet</p>
+                      <p className="text-xs">Send a message to start the conversation</p>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                )}
               </ScrollArea>
 
               {/* Message Input */}
@@ -251,8 +304,14 @@ const Messages = () => {
                     onChange={(e) => setMessageInput(e.target.value)}
                     onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
                     className="flex-1 h-10"
+                    disabled={sendMessage.isPending}
                   />
-                  <Button onClick={handleSendMessage} size="icon" className="h-10 w-10">
+                  <Button 
+                    onClick={handleSendMessage} 
+                    size="icon" 
+                    className="h-10 w-10"
+                    disabled={sendMessage.isPending || !messageInput.trim()}
+                  >
                     <Send className="h-4 w-4" />
                   </Button>
                 </div>
@@ -261,7 +320,9 @@ const Messages = () => {
           ) : (
             <div className="flex-1 flex items-center justify-center text-muted-foreground p-4">
               <div className="text-center">
-                <p className="text-sm">Select a conversation or search for a team to message</p>
+                <MessageCircle className="h-16 w-16 mx-auto mb-4 opacity-30" />
+                <p className="font-medium">Select a conversation</p>
+                <p className="text-sm">or search for a team to message</p>
               </div>
             </div>
           )}

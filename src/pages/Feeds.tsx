@@ -1,14 +1,18 @@
 import { useState } from 'react';
-import { Calendar, Trophy } from 'lucide-react';
+import { Calendar, Trophy, Radio } from 'lucide-react';
 import PublicLayout from '@/components/layout/PublicLayout';
 import LocationFilter from '@/components/shared/LocationFilter';
-import MatchCard from '@/components/shared/MatchCard';
+import MatchListItem from '@/components/matches/MatchListItem';
+import MatchDetailModal from '@/components/matches/MatchDetailModal';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import EmptyState from '@/components/shared/EmptyState';
 import { useMatches, useRealtimeMatches } from '@/hooks/useMatches';
+import type { Match } from '@/types';
 
 const Feeds = () => {
   const [locationFilter, setLocationFilter] = useState<{ county?: string; constituency?: string; ward?: string }>({});
+  const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
   
   // Enable realtime updates
   useRealtimeMatches();
@@ -18,6 +22,11 @@ const Feeds = () => {
   const { data: pastMatches, isLoading: loadingPast } = useMatches('finished');
 
   const isLoading = loadingLive || loadingUpcoming || loadingPast;
+
+  const handleMatchClick = (match: Match) => {
+    setSelectedMatch(match);
+    setModalOpen(true);
+  };
 
   return (
     <PublicLayout>
@@ -31,31 +40,42 @@ const Feeds = () => {
           </div>
         ) : (
           <div className="space-y-8">
-            {/* Live Matches */}
+            {/* Live Matches Section */}
             {liveMatches && liveMatches.length > 0 && (
-              <section>
-                <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-                  <span className="w-3 h-3 bg-destructive rounded-full animate-pulse" />
+              <section className="space-y-3">
+                <h2 className="text-lg font-bold flex items-center gap-2">
+                  <Radio className="h-5 w-5 text-destructive animate-pulse" />
                   Live Matches
+                  <span className="ml-2 text-xs font-normal bg-destructive/10 text-destructive px-2 py-0.5 rounded-full">
+                    {liveMatches.length} live
+                  </span>
                 </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="space-y-2">
                   {liveMatches.map((match) => (
-                    <MatchCard key={match.id} match={match} />
+                    <MatchListItem 
+                      key={match.id} 
+                      match={match} 
+                      onClick={() => handleMatchClick(match)}
+                    />
                   ))}
                 </div>
               </section>
             )}
 
-            {/* Upcoming Matches */}
-            <section>
-              <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+            {/* Upcoming Matches Section */}
+            <section className="space-y-3">
+              <h2 className="text-lg font-bold flex items-center gap-2">
                 <Calendar className="h-5 w-5 text-primary" />
                 Upcoming Matches
               </h2>
               {upcomingMatches && upcomingMatches.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {upcomingMatches.slice(0, 6).map((match) => (
-                    <MatchCard key={match.id} match={match} />
+                <div className="space-y-2">
+                  {upcomingMatches.slice(0, 10).map((match) => (
+                    <MatchListItem 
+                      key={match.id} 
+                      match={match} 
+                      onClick={() => handleMatchClick(match)}
+                    />
                   ))}
                 </div>
               ) : (
@@ -67,16 +87,20 @@ const Feeds = () => {
               )}
             </section>
 
-            {/* Past Matches */}
-            <section>
-              <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+            {/* Recent Results Section */}
+            <section className="space-y-3">
+              <h2 className="text-lg font-bold flex items-center gap-2">
                 <Trophy className="h-5 w-5 text-accent" />
                 Recent Results
               </h2>
               {pastMatches && pastMatches.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {pastMatches.slice(0, 6).map((match) => (
-                    <MatchCard key={match.id} match={match} />
+                <div className="space-y-2">
+                  {pastMatches.slice(0, 10).map((match) => (
+                    <MatchListItem 
+                      key={match.id} 
+                      match={match} 
+                      onClick={() => handleMatchClick(match)}
+                    />
                   ))}
                 </div>
               ) : (
@@ -90,6 +114,13 @@ const Feeds = () => {
           </div>
         )}
       </div>
+
+      {/* Match Detail Modal */}
+      <MatchDetailModal 
+        match={selectedMatch} 
+        open={modalOpen} 
+        onClose={() => setModalOpen(false)}
+      />
     </PublicLayout>
   );
 };
