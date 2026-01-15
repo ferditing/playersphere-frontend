@@ -60,10 +60,27 @@ CREATE TABLE public.teams (
   region TEXT,      -- County
   city TEXT,        -- Constituency  
   area TEXT,        -- Ward/Sub-County
+  team_type TEXT,   -- Team category (Professional, Semi-pro, Amateur, Academy, etc.)
   backup_email_1 TEXT,
   backup_email_2 TEXT,
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+);
+
+-- BACKUP EMAIL VERIFICATIONS TABLE
+-- Stores verification tokens for backup emails with 7-day expiry
+-- Ensures backup emails are verified by the actual recipients
+CREATE TABLE public.backup_email_verifications (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  team_id UUID NOT NULL REFERENCES public.teams(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  email_slot INTEGER NOT NULL CHECK (email_slot IN (1, 2)),  -- 1 = backup_email_1, 2 = backup_email_2
+  verification_token UUID NOT NULL DEFAULT gen_random_uuid(),
+  is_verified BOOLEAN NOT NULL DEFAULT false,
+  expires_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT (now() + INTERVAL '7 days'),
+  verified_at TIMESTAMP WITH TIME ZONE,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  UNIQUE(team_id, email_slot)
 );
 
 -- PLAYERS TABLE
@@ -190,6 +207,7 @@ CREATE TABLE public.messages (
 -- Enable RLS on all tables
 ALTER TABLE public.coaches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.backup_email_verifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.players ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.matches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.match_events ENABLE ROW LEVEL SECURITY;
@@ -218,6 +236,34 @@ CREATE POLICY "Public read teams" ON public.teams
 CREATE POLICY "Coaches can manage own teams" ON public.teams
   FOR ALL USING (
     coach_id IN (SELECT id FROM coaches WHERE user_id = auth.uid())
+  );
+
+-- BACKUP EMAIL VERIFICATIONS POLICIES
+CREATE POLICY "Coaches can view backup verifications for their teams" ON public.backup_email_verifications
+  FOR SELECT USING (
+    team_id IN (
+      SELECT id FROM teams WHERE coach_id IN (
+        SELECT id FROM coaches WHERE user_id = auth.uid()
+      )
+    )
+  );
+
+CREATE POLICY "Coaches can create backup verifications" ON public.backup_email_verifications
+  FOR INSERT WITH CHECK (
+    team_id IN (
+      SELECT id FROM teams WHERE coach_id IN (
+        SELECT id FROM coaches WHERE user_id = auth.uid()
+      )
+    )
+  );
+
+CREATE POLICY "Token holders can verify backup emails" ON public.backup_email_verifications
+  FOR UPDATE USING (
+    team_id IN (
+      SELECT id FROM teams WHERE coach_id IN (
+        SELECT id FROM coaches WHERE user_id = auth.uid()
+      )
+    )
   );
 
 -- PLAYERS POLICIES
@@ -348,7 +394,7 @@ BEGIN
   NEW.updated_at = now();
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- Apply updated_at trigger to all relevant tables
 CREATE TRIGGER update_coaches_updated_at
@@ -384,6 +430,7 @@ CREATE TRIGGER update_team_stats_updated_at
 ALTER PUBLICATION supabase_realtime ADD TABLE public.matches;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.match_events;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.messages;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.backup_email_verifications;
 
 
 -- ============================================
@@ -392,30 +439,43 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.messages;
 
 -- Coaches indexes
 CREATE INDEX idx_coaches_user_id ON public.coaches(user_id);
+CREATE INDEX idx_coaches_country_region ON public.coaches(country, region);
 
 -- Teams indexes
 CREATE INDEX idx_teams_coach_id ON public.teams(coach_id);
 CREATE INDEX idx_teams_region ON public.teams(region);
 CREATE INDEX idx_teams_city ON public.teams(city);
+CREATE INDEX idx_teams_team_type ON public.teams(team_type);
+
+-- Backup email verifications indexes
+CREATE INDEX idx_backup_verifications_team ON public.backup_email_verifications(team_id);
+CREATE INDEX idx_backup_verifications_token ON public.backup_email_verifications(verification_token);
+CREATE INDEX idx_backup_verifications_expires ON public.backup_email_verifications(expires_at);
 
 -- Players indexes
 CREATE INDEX idx_players_team_id ON public.players(team_id);
 CREATE INDEX idx_players_is_active ON public.players(is_active);
+CREATE INDEX idx_players_position ON public.players(position);
+CREATE INDEX idx_players_country_region ON public.players(country, region);
 
 -- Matches indexes
 CREATE INDEX idx_matches_status ON public.matches(status);
 CREATE INDEX idx_matches_home_team ON public.matches(home_team_id);
 CREATE INDEX idx_matches_away_team ON public.matches(away_team_id);
 CREATE INDEX idx_matches_date ON public.matches(match_date);
+CREATE INDEX idx_matches_country_region ON public.matches(country, region);
 
 -- Match events indexes
 CREATE INDEX idx_match_events_match_id ON public.match_events(match_id);
 CREATE INDEX idx_match_events_player_id ON public.match_events(player_id);
+CREATE INDEX idx_match_events_team_id ON public.match_events(team_id);
+CREATE INDEX idx_match_events_type ON public.match_events(event_type);
 
 -- Match interests indexes
 CREATE INDEX idx_match_interests_status ON public.match_interests(status);
 CREATE INDEX idx_match_interests_target_team ON public.match_interests(target_team_id);
 CREATE INDEX idx_match_interests_requesting_coach ON public.match_interests(requesting_coach_id);
+CREATE INDEX idx_match_interests_requesting_team ON public.match_interests(requesting_team_id);
 
 -- Player stats indexes
 CREATE INDEX idx_player_stats_player_id ON public.player_stats(player_id);
@@ -429,6 +489,7 @@ CREATE INDEX idx_team_stats_season ON public.team_stats(season);
 CREATE INDEX idx_messages_sender_id ON public.messages(sender_id);
 CREATE INDEX idx_messages_recipient_id ON public.messages(recipient_id);
 CREATE INDEX idx_messages_created_at ON public.messages(created_at DESC);
+CREATE INDEX idx_messages_is_read ON public.messages(is_read);
 
 
 -- ============================================
@@ -443,12 +504,16 @@ INSERT INTO public.coaches (user_id, full_name, phone, region, city) VALUES
   ('YOUR_USER_UUID_HERE', 'Coach Mike', '+254700000001', 'Nairobi', 'Westlands');
 
 -- Insert sample team
-INSERT INTO public.teams (coach_id, name, region, city, area, founded_year) VALUES
-  ('COACH_ID_HERE', 'Eagles FC', 'Nairobi', 'Westlands', 'Parklands', 2020);
+INSERT INTO public.teams (coach_id, name, region, city, area, founded_year, team_type) VALUES
+  ('COACH_ID_HERE', 'Eagles FC', 'Nairobi', 'Westlands', 'Parklands', 2020, 'Professional');
 
 -- Insert sample player
 INSERT INTO public.players (team_id, full_name, date_of_birth, position, jersey_number) VALUES
   ('TEAM_ID_HERE', 'John Doe', '2000-01-15', 'Forward', 10);
+
+-- Insert sample backup email verification
+INSERT INTO public.backup_email_verifications (team_id, email, email_slot) VALUES
+  ('TEAM_ID_HERE', 'backup@example.com', 1);
 */
 
 

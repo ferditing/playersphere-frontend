@@ -14,6 +14,50 @@ export type Database = {
   }
   public: {
     Tables: {
+      backup_email_verifications: {
+        Row: {
+          created_at: string
+          email: string
+          email_slot: number
+          expires_at: string
+          id: string
+          is_verified: boolean
+          team_id: string
+          verification_token: string
+          verified_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          email_slot: number
+          expires_at?: string
+          id?: string
+          is_verified?: boolean
+          team_id: string
+          verification_token?: string
+          verified_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          email_slot?: number
+          expires_at?: string
+          id?: string
+          is_verified?: boolean
+          team_id?: string
+          verification_token?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "backup_email_verifications_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       coaches: {
         Row: {
           city: string | null
@@ -472,6 +516,7 @@ export type Database = {
           logo_url: string | null
           name: string
           region: string | null
+          team_type: string | null
           updated_at: string
         }
         Insert: {
@@ -487,6 +532,7 @@ export type Database = {
           logo_url?: string | null
           name: string
           region?: string | null
+          team_type?: string | null
           updated_at?: string
         }
         Update: {
@@ -502,6 +548,7 @@ export type Database = {
           logo_url?: string | null
           name?: string
           region?: string | null
+          team_type?: string | null
           updated_at?: string
         }
         Relationships: [
