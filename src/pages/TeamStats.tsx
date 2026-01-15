@@ -1,15 +1,14 @@
 import { useState } from 'react';
-import { BarChart3, Trophy, Target, Shield } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 import PublicLayout from '@/components/layout/PublicLayout';
 import LocationFilter from '@/components/shared/LocationFilter';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import EmptyState from '@/components/shared/EmptyState';
 import { useTeamStats } from '@/hooks/useStats';
 import { useTeams } from '@/hooks/useTeams';
-import type { LocationFilter as LocationFilterType, TeamStats } from '@/types';
 
 const TeamStatsPage = () => {
-  const [locationFilter, setLocationFilter] = useState<LocationFilterType>({});
+  const [locationFilter, setLocationFilter] = useState<{ county?: string; constituency?: string; ward?: string }>({});
 
   const { data: teamStats, isLoading: loadingStats } = useTeamStats(locationFilter);
   const { data: teams, isLoading: loadingTeams } = useTeams(locationFilter);

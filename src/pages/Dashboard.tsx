@@ -29,14 +29,11 @@ const Dashboard = () => {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        {/* Welcome */}
-        <div className="bg-card rounded-lg border p-6">
-          <h1 className="text-2xl font-bold mb-2">
-            Welcome back, {coach?.full_name || 'Coach'}! 👋
+        {/* Welcome - simplified */}
+        <div className="bg-gradient-to-r from-primary/10 to-accent/10 rounded-lg border p-4 sm:p-6">
+          <h1 className="text-xl sm:text-2xl font-bold">
+            Welcome, {coach?.full_name?.split(' ')[0] || 'Coach'}! 👋
           </h1>
-          <p className="text-muted-foreground">
-            Here's an overview of your teams and upcoming activities.
-          </p>
         </div>
 
         {/* Quick Stats */}

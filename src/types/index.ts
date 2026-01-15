@@ -137,7 +137,7 @@ export interface TeamStats {
 }
 
 export interface LocationFilter {
-  country?: string;
-  region?: string;
-  city?: string;
+  county?: string;
+  constituency?: string;
+  ward?: string;
 }
