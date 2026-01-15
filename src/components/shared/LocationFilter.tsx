@@ -1,89 +1,88 @@
 import { MapPin } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import type { LocationFilter as LocationFilterType } from '@/types';
+import { getCountyNames, getConstituencies, getWards } from '@/data/kenyaLocations';
 
 interface LocationFilterProps {
-  value: LocationFilterType;
-  onChange: (filter: LocationFilterType) => void;
+  value: {
+    county?: string;
+    constituency?: string;
+    ward?: string;
+  };
+  onChange: (filter: { county?: string; constituency?: string; ward?: string }) => void;
+  showLabel?: boolean;
 }
 
-// Kenya regions/counties
-const KENYA_REGIONS = [
-  'Nairobi',
-  'Mombasa',
-  'Kisumu',
-  'Nakuru',
-  'Eldoret',
-  'Machakos',
-  'Kiambu',
-  'Nyeri',
-  'Kakamega',
-  'Meru',
-  'Thika',
-  'Malindi',
-];
+const LocationFilter = ({ value, onChange, showLabel = true }: LocationFilterProps) => {
+  const counties = getCountyNames();
+  const constituencies = value.county ? getConstituencies(value.county) : [];
+  const wards = value.county && value.constituency ? getWards(value.county, value.constituency) : [];
 
-const COUNTRIES = ['Kenya', 'Uganda', 'Tanzania', 'Rwanda'];
-
-const LocationFilter = ({ value, onChange }: LocationFilterProps) => {
   return (
-    <div className="bg-card rounded-lg border p-4">
-      <div className="flex items-center gap-2 text-muted-foreground mb-3">
-        <MapPin className="h-4 w-4 flex-shrink-0" />
-        <span className="text-sm font-medium">Location</span>
-      </div>
+    <div className="bg-card rounded-lg border p-3 sm:p-4">
+      {showLabel && (
+        <div className="flex items-center gap-2 text-muted-foreground mb-2">
+          <MapPin className="h-4 w-4 flex-shrink-0" />
+          <span className="text-xs font-medium">Filter by Location</span>
+        </div>
+      )}
       
       <div className="flex flex-wrap gap-2">
+        {/* County */}
         <Select
-          value={value.country || 'all'}
+          value={value.county || 'all'}
           onValueChange={(val) => onChange({ 
-            ...value, 
-            country: val === 'all' ? undefined : val,
-            region: undefined,
-            city: undefined 
+            county: val === 'all' ? undefined : val,
+            constituency: undefined,
+            ward: undefined 
           })}
         >
-          <SelectTrigger className="w-[120px] sm:w-[140px] h-9 text-sm">
-            <SelectValue placeholder="Country" />
+          <SelectTrigger className="w-[110px] sm:w-[140px] h-8 text-xs sm:text-sm">
+            <SelectValue placeholder="County" />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All</SelectItem>
-            {COUNTRIES.map((country) => (
-              <SelectItem key={country} value={country}>{country}</SelectItem>
+          <SelectContent className="max-h-[300px]">
+            <SelectItem value="all">All Counties</SelectItem>
+            {counties.map((county) => (
+              <SelectItem key={county} value={county}>{county}</SelectItem>
             ))}
           </SelectContent>
         </Select>
 
-        <Select
-          value={value.region || 'all'}
-          onValueChange={(val) => onChange({ 
-            ...value, 
-            region: val === 'all' ? undefined : val,
-            city: undefined 
-          })}
-        >
-          <SelectTrigger className="w-[120px] sm:w-[140px] h-9 text-sm">
-            <SelectValue placeholder="Region" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All</SelectItem>
-            {KENYA_REGIONS.map((region) => (
-              <SelectItem key={region} value={region}>{region}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        {value.region && (
+        {/* Constituency - appears after county selected */}
+        {value.county && (
           <Select
-            value={value.city || 'all'}
-            onValueChange={(val) => onChange({ ...value, city: val === 'all' ? undefined : val })}
+            value={value.constituency || 'all'}
+            onValueChange={(val) => onChange({ 
+              ...value, 
+              constituency: val === 'all' ? undefined : val,
+              ward: undefined 
+            })}
           >
-            <SelectTrigger className="w-[120px] sm:w-[140px] h-9 text-sm">
-              <SelectValue placeholder="Area" />
+            <SelectTrigger className="w-[110px] sm:w-[140px] h-8 text-xs sm:text-sm">
+              <SelectValue placeholder="Constituency" />
             </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All</SelectItem>
-              <SelectItem value={value.region}>{value.region}</SelectItem>
+            <SelectContent className="max-h-[300px]">
+              <SelectItem value="all">All Constituencies</SelectItem>
+              {constituencies.map((c) => (
+                <SelectItem key={c} value={c}>{c}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+
+        {/* Ward - appears after constituency selected */}
+        {value.constituency && (
+          <Select
+            value={value.ward || 'all'}
+            onValueChange={(val) => onChange({ ...value, ward: val === 'all' ? undefined : val })}
+          >
+            <SelectTrigger className="w-[110px] sm:w-[140px] h-8 text-xs sm:text-sm">
+              <SelectValue placeholder="Ward" />
+            </SelectTrigger>
+            <SelectContent className="max-h-[300px]">
+              <SelectItem value="all">All Wards</SelectItem>
+              {wards.map((ward) => (
+                <SelectItem key={ward} value={ward}>{ward}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         )}
