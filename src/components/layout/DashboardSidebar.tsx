@@ -54,8 +54,14 @@ const DashboardSidebar = () => {
               >
                 <Icon className="h-5 w-5" />
                 {label}
-                {badge && badge > 0 && (
-                  <span className="ml-auto bg-destructive text-destructive-foreground text-xs px-2 py-0.5 rounded-full">
+                {typeof badge !== 'undefined' && (
+                  <span className={`
+                    ml-auto min-w-[20px] h-5 flex items-center justify-center text-xs font-bold rounded-full
+                    ${badge > 0 
+                      ? 'bg-primary text-primary-foreground animate-pulse' 
+                      : 'bg-muted text-muted-foreground'
+                    }
+                  `}>
                     {badge}
                   </span>
                 )}
