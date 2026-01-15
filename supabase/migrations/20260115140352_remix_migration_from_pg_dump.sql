@@ -489,6 +489,20 @@ CREATE POLICY "Coaches can create interests" ON public.match_interests FOR INSER
 
 
 --
+-- Name: coaches Coaches can delete own row; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Coaches can delete own row" ON public.coaches FOR DELETE TO authenticated USING ((auth.uid() = user_id));
+
+
+--
+-- Name: coaches Coaches can insert own row; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Coaches can insert own row" ON public.coaches FOR INSERT TO authenticated WITH CHECK ((auth.uid() = user_id));
+
+
+--
 -- Name: match_events Coaches can manage match events for their teams; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -553,6 +567,13 @@ CREATE POLICY "Coaches can update own profile" ON public.coaches FOR UPDATE USIN
 
 
 --
+-- Name: coaches Coaches can update own row; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Coaches can update own row" ON public.coaches FOR UPDATE TO authenticated USING ((auth.uid() = user_id)) WITH CHECK ((auth.uid() = user_id));
+
+
+--
 -- Name: player_stats Coaches can update player stats; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -574,6 +595,13 @@ CREATE POLICY "Coaches can update team stats" ON public.team_stats USING ((team_
   WHERE (teams.coach_id IN ( SELECT coaches.id
            FROM public.coaches
           WHERE (coaches.user_id = auth.uid()))))));
+
+
+--
+-- Name: coaches Coaches can view own row; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Coaches can view own row" ON public.coaches FOR SELECT TO authenticated USING ((auth.uid() = user_id));
 
 
 --
