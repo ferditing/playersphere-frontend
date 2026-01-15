@@ -83,21 +83,12 @@ const AuthLayout = ({ children }: AuthLayoutProps) => {
             muted
             loop
             playsInline
+            preload="auto"
             className="absolute inset-0 w-full h-full object-cover"
           >
             <source src={footballVideo} type="video/mp4" />
           </video>
-          <div className="absolute inset-0 bg-gradient-to-r from-primary/80 to-primary/40" />
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="text-center text-white p-8">
-              <h1 className="font-display text-5xl font-bold mb-4 drop-shadow-lg">
-                PlayerSphere
-              </h1>
-              <p className="text-xl opacity-90 max-w-md drop-shadow-md">
-                Your Football Life, Connected.
-              </p>
-            </div>
-          </div>
+          <div className="absolute inset-0 bg-gradient-to-r from-primary/60 to-transparent" />
         </div>
 
         {/* Form Section */}
