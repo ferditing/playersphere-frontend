@@ -18,6 +18,7 @@ import TeamsPage from "./pages/dashboard/Teams";
 import PlayersPage from "./pages/dashboard/Players";
 import MatchesPage from "./pages/dashboard/Matches";
 import MatchRequestsPage from "./pages/dashboard/MatchRequests";
+import LiveMatchControl from "./pages/dashboard/LiveMatchControl";
 import StatsPage from "./pages/dashboard/Stats";
 import SettingsPage from "./pages/dashboard/Settings";
 import MessagesPage from "./pages/Messages";
@@ -56,6 +57,7 @@ const AppRoutes = () => {
       <Route path="/dashboard/teams" element={<ProtectedRoute><TeamsPage /></ProtectedRoute>} />
       <Route path="/dashboard/players" element={<ProtectedRoute><PlayersPage /></ProtectedRoute>} />
       <Route path="/dashboard/matches" element={<ProtectedRoute><MatchesPage /></ProtectedRoute>} />
+      <Route path="/dashboard/live-control" element={<ProtectedRoute><LiveMatchControl /></ProtectedRoute>} />
       <Route path="/dashboard/match-requests" element={<ProtectedRoute><MatchRequestsPage /></ProtectedRoute>} />
       <Route path="/dashboard/stats" element={<ProtectedRoute><StatsPage /></ProtectedRoute>} />
       <Route path="/dashboard/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
