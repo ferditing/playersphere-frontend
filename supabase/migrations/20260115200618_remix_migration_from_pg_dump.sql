@@ -168,6 +168,20 @@ CREATE TABLE public.matches (
 
 
 --
+-- Name: messages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.messages (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    sender_id uuid NOT NULL,
+    recipient_id uuid NOT NULL,
+    content text NOT NULL,
+    is_read boolean DEFAULT false,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: player_stats; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -292,6 +306,14 @@ ALTER TABLE ONLY public.matches
 
 
 --
+-- Name: messages messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages
+    ADD CONSTRAINT messages_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: player_stats player_stats_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -337,6 +359,27 @@ ALTER TABLE ONLY public.team_stats
 
 ALTER TABLE ONLY public.teams
     ADD CONSTRAINT teams_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: idx_messages_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_messages_created_at ON public.messages USING btree (created_at DESC);
+
+
+--
+-- Name: idx_messages_recipient_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_messages_recipient_id ON public.messages USING btree (recipient_id);
+
+
+--
+-- Name: idx_messages_sender_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_messages_sender_id ON public.messages USING btree (sender_id);
 
 
 --
@@ -445,6 +488,22 @@ ALTER TABLE ONLY public.matches
 
 ALTER TABLE ONLY public.matches
     ADD CONSTRAINT matches_home_team_id_fkey FOREIGN KEY (home_team_id) REFERENCES public.teams(id) ON DELETE CASCADE;
+
+
+--
+-- Name: messages messages_recipient_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages
+    ADD CONSTRAINT messages_recipient_id_fkey FOREIGN KEY (recipient_id) REFERENCES public.coaches(id) ON DELETE CASCADE;
+
+
+--
+-- Name: messages messages_sender_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages
+    ADD CONSTRAINT messages_sender_id_fkey FOREIGN KEY (sender_id) REFERENCES public.coaches(id) ON DELETE CASCADE;
 
 
 --
@@ -674,6 +733,35 @@ CREATE POLICY "Users can create their coach profile" ON public.coaches FOR INSER
 
 
 --
+-- Name: messages Users can mark messages as read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Users can mark messages as read" ON public.messages FOR UPDATE USING ((recipient_id IN ( SELECT coaches.id
+   FROM public.coaches
+  WHERE (coaches.user_id = auth.uid()))));
+
+
+--
+-- Name: messages Users can read their messages; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Users can read their messages" ON public.messages FOR SELECT USING (((sender_id IN ( SELECT coaches.id
+   FROM public.coaches
+  WHERE (coaches.user_id = auth.uid()))) OR (recipient_id IN ( SELECT coaches.id
+   FROM public.coaches
+  WHERE (coaches.user_id = auth.uid())))));
+
+
+--
+-- Name: messages Users can send messages; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Users can send messages" ON public.messages FOR INSERT WITH CHECK ((sender_id IN ( SELECT coaches.id
+   FROM public.coaches
+  WHERE (coaches.user_id = auth.uid()))));
+
+
+--
 -- Name: coaches; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -696,6 +784,12 @@ ALTER TABLE public.match_interests ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.matches ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: messages; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: player_stats; Type: ROW SECURITY; Schema: public; Owner: -
