@@ -70,6 +70,14 @@ export interface Match {
   updated_at: string;
   home_team?: Team;
   away_team?: Team;
+  // New fields for time tracking
+  first_half_extra_time?: number;
+  second_half_extra_time?: number;
+  injury_stoppages?: number[];
+  weather_conditions?: string;
+  half_time_notified?: boolean;
+  full_time_notified?: boolean;
+  is_auto_timer?: boolean;
 }
 
 export type EventType = 'goal' | 'own_goal' | 'yellow_card' | 'red_card' | 'substitution' | 'shot_on_target' | 'shot_off_target' | 'foul' | 'corner' | 'save' | 'assist';

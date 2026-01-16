@@ -1,36 +1,15 @@
-import { useState, useEffect } from 'react';
-import { 
-  Play, Pause, Square, Plus, Minus, Timer, Target, 
-  AlertTriangle, Trophy, RefreshCw, Calendar
-} from 'lucide-react';
+import { useState } from 'react';
+import { Play, Calendar } from 'lucide-react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCoachTeams } from '@/hooks/useTeams';
-import { useTeamPlayers } from '@/hooks/usePlayers';
-import { useMatches, useMatch, useMatchEvents, useUpdateMatch, useCreateMatchEvent, useRealtimeMatches } from '@/hooks/useMatches';
-import { cn } from '@/lib/utils';
-import type { EventType } from '@/types';
-
-const EVENT_TYPES: { type: EventType; label: string; icon: any; color: string }[] = [
-  { type: 'goal', label: 'Goal', icon: Target, color: 'bg-green-500' },
-  { type: 'own_goal', label: 'Own Goal', icon: Target, color: 'bg-red-500' },
-  { type: 'assist', label: 'Assist', icon: Trophy, color: 'bg-blue-500' },
-  { type: 'yellow_card', label: 'Yellow Card', icon: AlertTriangle, color: 'bg-yellow-500' },
-  { type: 'red_card', label: 'Red Card', icon: AlertTriangle, color: 'bg-red-600' },
-  { type: 'substitution', label: 'Substitution', icon: RefreshCw, color: 'bg-purple-500' },
-  { type: 'shot_on_target', label: 'Shot on Target', icon: Target, color: 'bg-emerald-500' },
-  { type: 'shot_off_target', label: 'Shot off Target', icon: Target, color: 'bg-gray-500' },
-  { type: 'corner', label: 'Corner', icon: Target, color: 'bg-orange-500' },
-  { type: 'foul', label: 'Foul', icon: AlertTriangle, color: 'bg-amber-500' },
-  { type: 'save', label: 'Save', icon: Target, color: 'bg-cyan-500' },
-];
+import { useMatches, useMatch, useUpdateMatch, useRealtimeMatches } from '@/hooks/useMatches';
+import { LiveMatchFullPage } from '@/components/matches/LiveMatchFullPage';
 
 const Dashboard = () => {
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
