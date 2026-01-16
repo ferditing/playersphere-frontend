@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
 import { useMatch, useMatchEvents, useRealtimeMatches } from '@/hooks/useMatches';
+import { useAutoRefresh } from '@/hooks/useAutoRefresh';
 import { cn } from '@/lib/utils';
 import type { MatchEvent } from '@/types';
 
@@ -65,6 +66,9 @@ const LiveMatchView = () => {
   
   // Enable realtime updates
   useRealtimeMatches();
+  
+  // Auto-refresh every 3 seconds for live stats
+  useAutoRefresh(3000);
   
   const { data: match, isLoading: loadingMatch } = useMatch(id || '');
   const { data: events, isLoading: loadingEvents } = useMatchEvents(id || '');

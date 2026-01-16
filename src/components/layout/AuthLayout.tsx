@@ -1,5 +1,5 @@
-import { ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { ReactNode, useState, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Home, BarChart3, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import footballVideo from '@/assets/football-hero.mp4';
@@ -10,12 +10,22 @@ interface AuthLayoutProps {
 
 const AuthLayout = ({ children }: AuthLayoutProps) => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const [isReady, setIsReady] = useState(true); // Start as true for instant display
 
   const navItems = [
     { path: '/', label: 'Feeds', icon: Home },
     { path: '/team-stats', label: 'Team Stats', icon: BarChart3 },
     { path: '/player-stats', label: 'Player Stats', icon: Users },
   ];
+
+  // Instant navigation handler with URL refresh
+  const handleNavClick = (e: React.MouseEvent, path: string) => {
+    e.preventDefault();
+    // Force URL update in browser
+    window.history.pushState({}, '', path);
+    navigate(path, { replace: true });
+  };
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -24,7 +34,7 @@ const AuthLayout = ({ children }: AuthLayoutProps) => {
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
-            <Link to="/" className="flex items-center">
+            <Link to="/" onClick={(e) => handleNavClick(e, '/')} className="flex items-center">
               <span className="font-display text-2xl md:text-3xl text-primary font-bold tracking-wide">
                 PlayerSphere
               </span>
@@ -33,7 +43,7 @@ const AuthLayout = ({ children }: AuthLayoutProps) => {
             {/* Desktop Navigation */}
             <nav className="hidden md:flex items-center gap-2">
               {navItems.map(({ path, label }) => (
-                <Link key={path} to={path}>
+                <a key={path} href={path} onClick={(e) => handleNavClick(e, path)}>
                   <Button
                     variant="ghost"
                     className={`nav-btn ${
@@ -44,7 +54,7 @@ const AuthLayout = ({ children }: AuthLayoutProps) => {
                   >
                     {label}
                   </Button>
-                </Link>
+                </a>
               ))}
             </nav>
           </div>
@@ -55,7 +65,7 @@ const AuthLayout = ({ children }: AuthLayoutProps) => {
           <div className="container mx-auto px-4 py-2">
             <div className="nav-scroll">
               {navItems.map(({ path, label }) => (
-                <Link key={path} to={path}>
+                <a key={path} href={path} onClick={(e) => handleNavClick(e, path)}>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -67,23 +77,23 @@ const AuthLayout = ({ children }: AuthLayoutProps) => {
                   >
                     {label}
                   </Button>
-                </Link>
+                </a>
               ))}
             </div>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
+      {/* Main Content - Render immediately without animations */}
       <div className="flex-1 flex">
-        {/* Video Section - Desktop Only */}
-        <div className="hidden lg:block lg:w-1/2 relative overflow-hidden">
+        {/* Video Section - Desktop Only with lazy loading */}
+        <div className="hidden lg:block lg:w-1/2 relative overflow-hidden bg-primary/10">
           <video
             autoPlay
             muted
             loop
             playsInline
-            preload="auto"
+            preload="none"
             className="absolute inset-0 w-full h-full object-cover"
           >
             <source src={footballVideo} type="video/mp4" />
@@ -91,7 +101,7 @@ const AuthLayout = ({ children }: AuthLayoutProps) => {
           <div className="absolute inset-0 bg-gradient-to-r from-primary/60 to-transparent" />
         </div>
 
-        {/* Form Section */}
+        {/* Form Section - Display immediately */}
         <div className="flex-1 flex items-center justify-center p-6 md:p-8 overflow-y-auto">
           {children}
         </div>

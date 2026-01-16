@@ -22,6 +22,7 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
 
   const handleSignOut = async () => {
     await signOut();
+    window.history.pushState({}, '', '/');
     navigate('/');
   };
 
@@ -42,6 +43,13 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
     return names[0].slice(0, 2).toUpperCase();
   };
 
+  // Instant navigation handler with URL refresh
+  const handleNavClick = (e: React.MouseEvent, path: string) => {
+    e.preventDefault();
+    window.history.pushState({}, '', path);
+    navigate(path);
+  };
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
       {/* Header */}
@@ -49,16 +57,16 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
-            <Link to="/" className="flex items-center">
+            <a href="/" onClick={(e) => handleNavClick(e, '/')} className="flex items-center">
               <span className="font-display text-2xl md:text-3xl text-primary font-bold tracking-wide">
                 PlayerSphere
               </span>
-            </Link>
+            </a>
 
             {/* Desktop Navigation */}
             <nav className="hidden md:flex items-center gap-2">
               {navItems.map(({ path, label }) => (
-                <Link key={path} to={path}>
+                <a key={path} href={path} onClick={(e) => handleNavClick(e, path)}>
                   <Button
                     variant="ghost"
                     className={`nav-btn ${
@@ -69,14 +77,17 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
                   >
                     {label}
                   </Button>
-                </Link>
+                </a>
               ))}
             </nav>
 
             {/* Auth/Profile Button */}
             {isAuthenticated ? (
               <button 
-                onClick={() => navigate('/dashboard')}
+                onClick={() => {
+                  window.history.pushState({}, '', '/dashboard');
+                  navigate('/dashboard');
+                }}
                 className="profile-btn"
               >
                 <Avatar className="h-8 w-8">
@@ -97,7 +108,10 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem onClick={() => navigate('/login')}>
+                  <DropdownMenuItem onClick={() => {
+                    window.history.pushState({}, '', '/login');
+                    navigate('/login');
+                  }}>
                     <User className="h-4 w-4 mr-2" />
                     Coach Login
                   </DropdownMenuItem>
@@ -112,7 +126,7 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
           <div className="container mx-auto px-4 py-2">
             <div className="nav-scroll">
               {navItems.map(({ path, label }) => (
-                <Link key={path} to={path}>
+                <a key={path} href={path} onClick={(e) => handleNavClick(e, path)}>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -124,7 +138,7 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
                   >
                     {label}
                   </Button>
-                </Link>
+                </a>
               ))}
             </div>
           </div>
