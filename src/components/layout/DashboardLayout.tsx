@@ -36,7 +36,15 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
 
   const handleSignOut = async () => {
     await signOut();
+    window.history.pushState({}, '', '/login');
     navigate('/login');
+  };
+
+  // Instant navigation handler with URL refresh
+  const handleNavClick = (e: React.MouseEvent, path: string) => {
+    e.preventDefault();
+    window.history.pushState({}, '', path);
+    navigate(path);
   };
 
   const publicNavItems = [
@@ -71,16 +79,16 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
-            <Link to="/dashboard" className="flex items-center">
+            <a href="/dashboard" onClick={(e) => handleNavClick(e, '/dashboard')} className="flex items-center">
               <span className="font-display text-2xl md:text-3xl text-primary font-bold tracking-wide">
                 PlayerSphere
               </span>
-            </Link>
+            </a>
 
             {/* Desktop Navigation - Only Public Pages */}
             <nav className="hidden lg:flex items-center gap-2">
               {publicNavItems.map(({ path, label }) => (
-                <Link key={path} to={path}>
+                <a key={path} href={path} onClick={(e) => handleNavClick(e, path)}>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -92,7 +100,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
                   >
                     {label}
                   </Button>
-                </Link>
+                </a>
               ))}
             </nav>
 
@@ -103,7 +111,10 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
                 variant="ghost" 
                 size="icon" 
                 className="relative rounded-full"
-                onClick={() => navigate('/dashboard/messages')}
+                onClick={() => {
+                  window.history.pushState({}, '', '/dashboard/messages');
+                  navigate('/dashboard/messages');
+                }}
               >
                 <MessageSquare className="h-5 w-5" />
                 {pendingInterests && pendingInterests.length > 0 && (
@@ -151,7 +162,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
           <div className="container mx-auto px-4 py-2">
             <div className="nav-scroll">
               {mobileNavItems.map(({ path, label, badge }) => (
-                <Link key={path} to={path}>
+                <a key={path} href={path} onClick={(e) => handleNavClick(e, path)}>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -168,7 +179,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
                       </span>
                     )}
                   </Button>
-                </Link>
+                </a>
               ))}
             </div>
           </div>

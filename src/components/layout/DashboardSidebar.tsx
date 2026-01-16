@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { 
   Home, 
   Users, 
@@ -23,7 +23,15 @@ const DashboardSidebar = () => {
 
   const handleSignOut = async () => {
     await signOut();
+    window.history.pushState({}, '', '/login');
     navigate('/login');
+  };
+
+  // Instant navigation handler with URL refresh
+  const handleNavClick = (e: React.MouseEvent, path: string) => {
+    e.preventDefault();
+    window.history.pushState({}, '', path);
+    navigate(path);
   };
 
   const pendingCount = pendingInterests?.length || 0;
@@ -48,7 +56,7 @@ const DashboardSidebar = () => {
           const hasBadge = typeof badge !== 'undefined';
           
           return (
-            <Link key={path} to={path}>
+            <a key={path} href={path} onClick={(e) => handleNavClick(e, path)}>
               <Button
                 variant="ghost"
                 className={cn(
@@ -76,7 +84,7 @@ const DashboardSidebar = () => {
                   )}
                 </span>
               </Button>
-            </Link>
+            </a>
           );
         })}
       </nav>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, Trophy, Radio } from 'lucide-react';
 import PublicLayout from '@/components/layout/PublicLayout';
@@ -7,6 +7,7 @@ import MatchListItem from '@/components/matches/MatchListItem';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import EmptyState from '@/components/shared/EmptyState';
 import { useMatches, useRealtimeMatches } from '@/hooks/useMatches';
+import { useAutoRefresh } from '@/hooks/useAutoRefresh';
 import type { Match } from '@/types';
 
 const Feeds = () => {
@@ -15,6 +16,9 @@ const Feeds = () => {
   
   // Enable realtime updates
   useRealtimeMatches();
+  
+  // Auto-refresh every 3 seconds
+  useAutoRefresh(3000);
 
   const { data: liveMatches, isLoading: loadingLive } = useMatches('live');
   const { data: upcomingMatches, isLoading: loadingUpcoming } = useMatches('scheduled');
@@ -23,7 +27,8 @@ const Feeds = () => {
   const isLoading = loadingLive || loadingUpcoming || loadingPast;
 
   const handleMatchClick = (match: Match) => {
-    // Navigate to full-page match view
+    // Force URL update in browser
+    window.history.pushState({}, '', `/match/${match.id}`);
     navigate(`/match/${match.id}`);
   };
 
