@@ -11,6 +11,7 @@ import TeamStats from "./pages/TeamStats";
 import PlayerStats from "./pages/PlayerStats";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
+import LiveMatchView from "./pages/LiveMatchView";
 
 // Dashboard pages
 import Dashboard from "./pages/Dashboard";
@@ -47,6 +48,7 @@ const AppRoutes = () => {
     <Routes>
       {/* Public pages */}
       <Route path="/" element={<Feeds />} />
+      <Route path="/match/:id" element={<LiveMatchView />} />
       <Route path="/team-stats" element={<TeamStats />} />
       <Route path="/player-stats" element={<PlayerStats />} />
       <Route path="/login" element={<Login />} />

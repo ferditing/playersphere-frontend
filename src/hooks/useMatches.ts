@@ -176,3 +176,47 @@ export function useCreateMatchEvent() {
     }
   });
 }
+
+export function useDeleteMatchEvent() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ eventId, matchId, eventType, teamId }: { eventId: string; matchId: string; eventType: EventType; teamId: string }) => {
+      // If it was a goal, decrement the score
+      if (eventType === 'goal' || eventType === 'own_goal') {
+        const { data: match } = await supabase
+          .from('matches')
+          .select('home_team_id, away_team_id, home_score, away_score')
+          .eq('id', matchId)
+          .single();
+
+        if (match) {
+          const isHomeGoal = eventType === 'goal' 
+            ? teamId === match.home_team_id
+            : teamId !== match.home_team_id;
+
+          await supabase
+            .from('matches')
+            .update({
+              home_score: isHomeGoal ? Math.max(0, (match.home_score || 0) - 1) : match.home_score,
+              away_score: !isHomeGoal ? Math.max(0, (match.away_score || 0) - 1) : match.away_score
+            })
+            .eq('id', matchId);
+        }
+      }
+
+      const { error } = await supabase
+        .from('match_events')
+        .delete()
+        .eq('id', eventId);
+
+      if (error) throw error;
+      return { matchId };
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['match-events', data.matchId] });
+      queryClient.invalidateQueries({ queryKey: ['matches'] });
+      queryClient.invalidateQueries({ queryKey: ['match'] });
+    }
+  });
+}

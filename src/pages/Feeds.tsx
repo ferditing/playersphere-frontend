@@ -1,18 +1,17 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Calendar, Trophy, Radio } from 'lucide-react';
 import PublicLayout from '@/components/layout/PublicLayout';
 import LocationFilter from '@/components/shared/LocationFilter';
 import MatchListItem from '@/components/matches/MatchListItem';
-import MatchDetailModal from '@/components/matches/MatchDetailModal';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import EmptyState from '@/components/shared/EmptyState';
 import { useMatches, useRealtimeMatches } from '@/hooks/useMatches';
 import type { Match } from '@/types';
 
 const Feeds = () => {
+  const navigate = useNavigate();
   const [locationFilter, setLocationFilter] = useState<{ county?: string; constituency?: string; ward?: string }>({});
-  const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
   
   // Enable realtime updates
   useRealtimeMatches();
@@ -24,8 +23,8 @@ const Feeds = () => {
   const isLoading = loadingLive || loadingUpcoming || loadingPast;
 
   const handleMatchClick = (match: Match) => {
-    setSelectedMatch(match);
-    setModalOpen(true);
+    // Navigate to full-page match view
+    navigate(`/match/${match.id}`);
   };
 
   return (
@@ -114,13 +113,6 @@ const Feeds = () => {
           </div>
         )}
       </div>
-
-      {/* Match Detail Modal */}
-      <MatchDetailModal 
-        match={selectedMatch} 
-        open={modalOpen} 
-        onClose={() => setModalOpen(false)}
-      />
     </PublicLayout>
   );
 };
