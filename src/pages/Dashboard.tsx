@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Play, Calendar, Plus, Minus, Pause, Square, Trophy, Timer, Target, AlertTriangle, ArrowRightLeft, Flag, Hand, Shield } from 'lucide-react';
+import { Play, Calendar, Plus, Minus, Pause, Square, Trophy, Timer, Target, AlertTriangle, ArrowRightLeft, Flag, Hand, Shield, Trash2, Send } from 'lucide-react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCoachTeams } from '@/hooks/useTeams';
-import { useMatches, useMatch, useUpdateMatch, useRealtimeMatches, useMatchEvents, useCreateMatchEvent } from '@/hooks/useMatches';
+import { useMatches, useMatch, useUpdateMatch, useRealtimeMatches, useMatchEvents, useCreateMatchEvent, useDeleteMatchEvent } from '@/hooks/useMatches';
 import { useTeamPlayers } from '@/hooks/usePlayers';
 import { cn } from '@/lib/utils';
 import type { EventType } from '@/types';
@@ -49,7 +49,7 @@ const Dashboard = () => {
   
   const updateMatch = useUpdateMatch();
   const createEvent = useCreateMatchEvent();
-
+  const deleteEvent = useDeleteMatchEvent();
   const teamIds = myTeams?.map(t => t.id) || [];
   const myLiveMatches = liveMatches?.filter(m => teamIds.includes(m.home_team_id) || teamIds.includes(m.away_team_id)) || [];
   const myUpcomingMatches = upcomingMatches?.filter(m => teamIds.includes(m.home_team_id) || teamIds.includes(m.away_team_id)) || [];
@@ -376,9 +376,21 @@ const Dashboard = () => {
           {/* Match Events Timeline */}
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Trophy className="h-5 w-5" />
-                Match Events
+              <CardTitle className="flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <Trophy className="h-5 w-5" />
+                  Match Events
+                </span>
+                <Button 
+                  size="sm" 
+                  onClick={() => {
+                    refetchMatch();
+                    toast({ title: 'Updates synced!', description: 'Match data synced to all viewers' });
+                  }}
+                >
+                  <Send className="h-4 w-4 mr-2" />
+                  Sync Updates
+                </Button>
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -411,9 +423,30 @@ const Dashboard = () => {
                             </span>
                           )}
                         </div>
-                        <span className="text-sm text-muted-foreground">
+                        <span className="text-sm text-muted-foreground hidden sm:block">
                           {isHomeTeam ? selectedMatch.home_team?.name : selectedMatch.away_team?.name}
                         </span>
+                        <Button 
+                          size="icon" 
+                          variant="ghost" 
+                          className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                          onClick={async () => {
+                            try {
+                              await deleteEvent.mutateAsync({
+                                eventId: event.id,
+                                matchId: event.match_id,
+                                eventType: event.event_type,
+                                teamId: event.team_id
+                              });
+                              toast({ title: 'Event deleted', description: 'The event has been removed' });
+                              refetchMatch();
+                            } catch (error: any) {
+                              toast({ title: 'Error', description: error.message, variant: 'destructive' });
+                            }
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
                     );
                   })}

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Play, Pause, Square, Plus, Minus, Timer, Target, 
   AlertTriangle, Trophy, RefreshCw, ArrowLeft, Cloud, Thermometer,
-  Activity, Flag, Users, Clock
+  Activity, Flag, Users, Clock, Trash2, Send
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 import { useTeamPlayers } from '@/hooks/usePlayers';
-import { useMatchEvents, useUpdateMatch, useCreateMatchEvent } from '@/hooks/useMatches';
+import { useMatchEvents, useUpdateMatch, useCreateMatchEvent, useDeleteMatchEvent } from '@/hooks/useMatches';
 import { cn } from '@/lib/utils';
 import type { Match, EventType, MatchEvent } from '@/types';
 
@@ -58,7 +58,7 @@ export const LiveMatchFullPage = ({ match, onBack, onMatchUpdate }: LiveMatchFul
 
   const updateMatch = useUpdateMatch();
   const createEvent = useCreateMatchEvent();
-
+  const deleteEvent = useDeleteMatchEvent();
   const { data: matchEvents, refetch: refetchEvents } = useMatchEvents(match.id);
   const { data: homePlayers } = useTeamPlayers(match.home_team_id);
   const { data: awayPlayers } = useTeamPlayers(match.away_team_id);
@@ -548,9 +548,22 @@ export const LiveMatchFullPage = ({ match, onBack, onMatchUpdate }: LiveMatchFul
           <TabsContent value="events" className="mt-4">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Trophy className="h-5 w-5" />
-                  Match Events
+                <CardTitle className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <Trophy className="h-5 w-5" />
+                    Match Events
+                  </span>
+                  <Button 
+                    size="sm" 
+                    onClick={() => {
+                      refetchEvents();
+                      onMatchUpdate();
+                      toast({ title: 'Updates synced!', description: 'Match data synced to all viewers' });
+                    }}
+                  >
+                    <Send className="h-4 w-4 mr-2" />
+                    Sync Updates
+                  </Button>
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -586,6 +599,28 @@ export const LiveMatchFullPage = ({ match, onBack, onMatchUpdate }: LiveMatchFul
                           <span className="text-xs text-muted-foreground hidden sm:block">
                             {isHomeTeam ? match.home_team?.name : match.away_team?.name}
                           </span>
+                          <Button 
+                            size="icon" 
+                            variant="ghost" 
+                            className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                            onClick={async () => {
+                              try {
+                                await deleteEvent.mutateAsync({
+                                  eventId: event.id,
+                                  matchId: event.match_id,
+                                  eventType: event.event_type,
+                                  teamId: event.team_id
+                                });
+                                toast({ title: 'Event deleted', description: 'The event has been removed and score adjusted' });
+                                refetchEvents();
+                                onMatchUpdate();
+                              } catch (error: any) {
+                                toast({ title: 'Error', description: error.message, variant: 'destructive' });
+                              }
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                         </div>
                       );
                     })}
