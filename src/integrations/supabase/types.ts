@@ -97,6 +97,125 @@ export type Database = {
         }
         Relationships: []
       }
+      deletion_requests: {
+        Row: {
+          approval_token_1: string | null
+          approval_token_2: string | null
+          approval_token_3: string | null
+          approved_by_email_1: boolean | null
+          approved_by_email_2: boolean | null
+          approved_by_email_3: boolean | null
+          created_at: string
+          expires_at: string
+          id: string
+          reason: string | null
+          requested_by: string
+          status: string
+          target_id: string
+          target_type: string
+          team_id: string
+        }
+        Insert: {
+          approval_token_1?: string | null
+          approval_token_2?: string | null
+          approval_token_3?: string | null
+          approved_by_email_1?: boolean | null
+          approved_by_email_2?: boolean | null
+          approved_by_email_3?: boolean | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          reason?: string | null
+          requested_by: string
+          status?: string
+          target_id: string
+          target_type: string
+          team_id: string
+        }
+        Update: {
+          approval_token_1?: string | null
+          approval_token_2?: string | null
+          approval_token_3?: string | null
+          approved_by_email_1?: boolean | null
+          approved_by_email_2?: boolean | null
+          approved_by_email_3?: boolean | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          reason?: string | null
+          requested_by?: string
+          status?: string
+          target_id?: string
+          target_type?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deletion_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "coaches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deletion_requests_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leagues: {
+        Row: {
+          city: string | null
+          country: string
+          created_at: string
+          created_by: string | null
+          end_date: string | null
+          id: string
+          name: string
+          region: string | null
+          season: string
+          start_date: string | null
+          updated_at: string
+        }
+        Insert: {
+          city?: string | null
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          end_date?: string | null
+          id?: string
+          name: string
+          region?: string | null
+          season?: string
+          start_date?: string | null
+          updated_at?: string
+        }
+        Update: {
+          city?: string | null
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          end_date?: string | null
+          id?: string
+          name?: string
+          region?: string | null
+          season?: string
+          start_date?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leagues_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "coaches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       match_events: {
         Row: {
           additional_info: Json | null
@@ -223,14 +342,21 @@ export type Database = {
           created_at: string
           created_by: string | null
           current_minute: number | null
+          first_half_extra_time: number | null
+          full_time_notified: boolean | null
+          half_time_notified: boolean | null
           home_score: number | null
           home_team_id: string
           id: string
+          injury_stoppages: Json | null
+          is_auto_timer: boolean | null
           match_date: string
           region: string | null
+          second_half_extra_time: number | null
           status: Database["public"]["Enums"]["match_status"]
           updated_at: string
           venue: string | null
+          weather_conditions: string | null
         }
         Insert: {
           away_score?: number | null
@@ -241,14 +367,21 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           current_minute?: number | null
+          first_half_extra_time?: number | null
+          full_time_notified?: boolean | null
+          half_time_notified?: boolean | null
           home_score?: number | null
           home_team_id: string
           id?: string
+          injury_stoppages?: Json | null
+          is_auto_timer?: boolean | null
           match_date: string
           region?: string | null
+          second_half_extra_time?: number | null
           status?: Database["public"]["Enums"]["match_status"]
           updated_at?: string
           venue?: string | null
+          weather_conditions?: string | null
         }
         Update: {
           away_score?: number | null
@@ -259,14 +392,21 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           current_minute?: number | null
+          first_half_extra_time?: number | null
+          full_time_notified?: boolean | null
+          half_time_notified?: boolean | null
           home_score?: number | null
           home_team_id?: string
           id?: string
+          injury_stoppages?: Json | null
+          is_auto_timer?: boolean | null
           match_date?: string
           region?: string | null
+          second_half_extra_time?: number | null
           status?: Database["public"]["Enums"]["match_status"]
           updated_at?: string
           venue?: string | null
+          weather_conditions?: string | null
         }
         Relationships: [
           {
@@ -507,13 +647,16 @@ export type Database = {
           area: string | null
           backup_email_1: string | null
           backup_email_2: string | null
+          backup_email_3: string | null
           city: string | null
           coach_id: string
           country: string
           created_at: string
           founded_year: number | null
           id: string
+          league_id: string | null
           logo_url: string | null
+          min_players_required: number | null
           name: string
           region: string | null
           team_type: string | null
@@ -523,13 +666,16 @@ export type Database = {
           area?: string | null
           backup_email_1?: string | null
           backup_email_2?: string | null
+          backup_email_3?: string | null
           city?: string | null
           coach_id: string
           country?: string
           created_at?: string
           founded_year?: number | null
           id?: string
+          league_id?: string | null
           logo_url?: string | null
+          min_players_required?: number | null
           name: string
           region?: string | null
           team_type?: string | null
@@ -539,13 +685,16 @@ export type Database = {
           area?: string | null
           backup_email_1?: string | null
           backup_email_2?: string | null
+          backup_email_3?: string | null
           city?: string | null
           coach_id?: string
           country?: string
           created_at?: string
           founded_year?: number | null
           id?: string
+          league_id?: string | null
           logo_url?: string | null
+          min_players_required?: number | null
           name?: string
           region?: string | null
           team_type?: string | null
@@ -557,6 +706,13 @@ export type Database = {
             columns: ["coach_id"]
             isOneToOne: false
             referencedRelation: "coaches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teams_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
             referencedColumns: ["id"]
           },
         ]
