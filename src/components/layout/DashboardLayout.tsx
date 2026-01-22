@@ -85,8 +85,8 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
               </span>
             </a>
 
-            {/* Desktop Navigation - Only Public Pages */}
-            <nav className="hidden lg:flex items-center gap-2">
+            {/* Desktop Navigation for public pages (visible on md+) */}
+            <nav className="hidden md:flex items-center gap-2">
               {publicNavItems.map(({ path, label }) => (
                 <a key={path} href={path} onClick={(e) => handleNavClick(e, path)}>
                   <Button
@@ -126,11 +126,21 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
 
               {/* Profile - Initials Only (Desktop) */}
               <div className="hidden lg:block">
-                <Avatar className="h-9 w-9 cursor-pointer">
-                  <AvatarFallback className="bg-primary text-primary-foreground text-sm font-semibold">
-                    {getInitials()}
-                  </AvatarFallback>
-                </Avatar>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Avatar className="h-9 w-9 cursor-pointer">
+                      <AvatarFallback className="bg-primary text-primary-foreground text-sm font-semibold">
+                        {getInitials()}
+                      </AvatarFallback>
+                    </Avatar>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuItem onClick={handleSignOut} className="text-destructive focus:text-destructive">
+                      <LogOut className="h-4 w-4 mr-2" />
+                      Sign Out
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
 
               {/* Profile with Sign Out - Mobile */}

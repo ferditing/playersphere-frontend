@@ -11,7 +11,7 @@ import { usePlayers } from '@/hooks/usePlayers';
 const PlayerStatsPage = () => {
   const [locationFilter, setLocationFilter] = useState<{ county?: string; constituency?: string; ward?: string }>({});
 
-  const { data: playerStats, isLoading: loadingStats } = usePlayerStats(locationFilter);
+  const { data: playerStats, isLoading: loadingStats } = usePlayerStats();
   const { data: players, isLoading: loadingPlayers } = usePlayers(locationFilter);
 
   const isLoading = loadingStats || loadingPlayers;
@@ -31,8 +31,10 @@ const PlayerStatsPage = () => {
   return (
     <PublicLayout>
       <div className="space-y-6">
-        {/* Location Filter */}
-        <LocationFilter value={locationFilter} onChange={setLocationFilter} />
+        {/* Floating Location Filter - stays at top while header scrolls away */}
+        <div className="sticky top-0 z-40">
+          <LocationFilter value={locationFilter} onChange={setLocationFilter} />
+        </div>
 
         {isLoading ? (
           <div className="py-12">

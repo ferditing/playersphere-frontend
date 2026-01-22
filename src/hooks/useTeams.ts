@@ -1,127 +1,183 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import type { Team, LocationFilter } from '@/types';
+import { API_BASE_URL } from '../config/api';
+import { Team, TeamFilters } from '../types';
 
-export function useTeams(filter?: LocationFilter) {
+/**
+ * Build headers safely.
+ * NEVER send `Authorization: Bearer null`
+ */
+const getAuthHeaders = () => {
+  const token = localStorage.getItem('authToken');
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  return headers;
+};
+
+/**
+ * =========================
+ * PUBLIC TEAMS
+ * =========================
+ */
+export const usePublicTeams = (filters?: TeamFilters) => {
   return useQuery({
-    queryKey: ['teams', filter],
+    queryKey: ['publicTeams', filters],
     queryFn: async () => {
-      let query = supabase
-        .from('teams')
-        .select('*, coach:coaches(*)');
+      const response = await fetch(`${API_BASE_URL}/public/teams`, {
+        headers: { 'Content-Type': 'application/json' },
+      });
 
-      // Map county to region for database compatibility
-      if (filter?.county) {
-        query = query.eq('region', filter.county);
-      }
-      if (filter?.constituency) {
-        query = query.eq('city', filter.constituency);
-      }
-      if (filter?.ward) {
-        query = query.eq('area', filter.ward);
+      if (!response.ok) {
+        throw new Error('Failed to fetch public teams');
       }
 
-      const { data, error } = await query.order('name');
-
-      if (error) throw error;
-      return data as Team[];
-    }
-  });
-}
-
-export function useTeam(id: string) {
-  return useQuery({
-    queryKey: ['team', id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('teams')
-        .select('*, coach:coaches(*)')
-        .eq('id', id)
-        .single();
-
-      if (error) throw error;
-      return data as Team;
+      return response.json() as Promise<Team[]>;
     },
-    enabled: !!id
   });
-}
+};
 
-export function useCoachTeams(coachId: string) {
+/**
+ * =========================
+ * MY TEAMS (AUTH)
+ * =========================
+ */
+export const useTeams = (filters?: TeamFilters) => {
   return useQuery({
-    queryKey: ['coach-teams', coachId],
+    queryKey: ['teams', filters],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('teams')
-        .select('*')
-        .eq('coach_id', coachId)
-        .order('name');
+      const response = await fetch(`${API_BASE_URL}/teams/`, {
+        headers: getAuthHeaders(),
+      });
 
-      if (error) throw error;
-      return data as Team[];
+      if (!response.ok) {
+        throw new Error('Failed to fetch teams');
+      }
+
+      return response.json() as Promise<Team[]>;
     },
-    enabled: !!coachId
   });
-}
+};
 
-export function useCreateTeam() {
+/**
+ * =========================
+ * CREATE TEAM
+ * =========================
+ */
+export const useCreateTeam = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (team: Omit<Team, 'id' | 'created_at' | 'updated_at'>) => {
-      const { data, error } = await supabase
-        .from('teams')
-        .insert(team)
-        .select()
-        .single();
+    mutationFn: async (teamData: any) => {
+      const response = await fetch(`${API_BASE_URL}/teams/`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(teamData),
+      });
 
-      if (error) throw error;
-      return data as Team;
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error?.error || 'Failed to create team');
+      }
+
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['teams'] });
-      queryClient.invalidateQueries({ queryKey: ['coach-teams'] });
-    }
-  });
-}
-
-export function useUpdateTeam() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({ id, ...updates }: Partial<Team> & { id: string }) => {
-      const { data, error } = await supabase
-        .from('teams')
-        .update(updates)
-        .eq('id', id)
-        .select()
-        .single();
-
-      if (error) throw error;
-      return data as Team;
+      queryClient.invalidateQueries({ queryKey: ['coachTeams'] });
     },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['teams'] });
-      queryClient.invalidateQueries({ queryKey: ['team', data.id] });
-      queryClient.invalidateQueries({ queryKey: ['coach-teams'] });
-    }
   });
-}
+};
 
-export function useDeleteTeam() {
+/**
+ * =========================
+ * COACH TEAMS
+ * =========================
+ */
+export const useCoachTeams = (coachId: string) => {
+  return useQuery({
+    queryKey: ['coachTeams', coachId],
+    queryFn: async () => {
+      const response = await fetch(`${API_BASE_URL}/teams/`, {
+        headers: getAuthHeaders(),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch coach teams');
+      }
+
+      return response.json() as Promise<Team[]>;
+    },
+    enabled: !!coachId,
+  });
+};
+
+/**
+ * =========================
+ * UPDATE TEAM
+ * =========================
+ */
+export const useUpdateTeam = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase
-        .from('teams')
-        .delete()
-        .eq('id', id);
+    mutationFn: async ({
+      teamId,
+      data,
+    }: {
+      teamId: string;
+      data: any;
+    }) => {
+      const response = await fetch(`${API_BASE_URL}/teams/${teamId}`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(data),
+      });
 
-      if (error) throw error;
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error?.error || 'Failed to update team');
+      }
+
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['teams'] });
-      queryClient.invalidateQueries({ queryKey: ['coach-teams'] });
-    }
+      queryClient.invalidateQueries({ queryKey: ['coachTeams'] });
+    },
   });
-}
+};
+
+/**
+ * =========================
+ * DELETE TEAM
+ * =========================
+ */
+export const useDeleteTeam = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (teamId: string) => {
+      const response = await fetch(`${API_BASE_URL}/teams/${teamId}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error?.error || 'Failed to delete team');
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['teams'] });
+      queryClient.invalidateQueries({ queryKey: ['coachTeams'] });
+    },
+  });
+};

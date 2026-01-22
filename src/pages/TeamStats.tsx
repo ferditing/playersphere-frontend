@@ -5,13 +5,13 @@ import LocationFilter from '@/components/shared/LocationFilter';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import EmptyState from '@/components/shared/EmptyState';
 import { useTeamStats } from '@/hooks/useStats';
-import { useTeams } from '@/hooks/useTeams';
+import { usePublicTeams } from '@/hooks/useTeams';
 
 const TeamStatsPage = () => {
   const [locationFilter, setLocationFilter] = useState<{ county?: string; constituency?: string; ward?: string }>({});
 
-  const { data: teamStats, isLoading: loadingStats } = useTeamStats(locationFilter);
-  const { data: teams, isLoading: loadingTeams } = useTeams(locationFilter);
+  const { data: teamStats, isLoading: loadingStats } = useTeamStats();
+  const { data: teams, isLoading: loadingTeams } = usePublicTeams(locationFilter);
 
   const isLoading = loadingStats || loadingTeams;
 
@@ -29,8 +29,10 @@ const TeamStatsPage = () => {
   return (
     <PublicLayout>
       <div className="space-y-6">
-        {/* Location Filter */}
-        <LocationFilter value={locationFilter} onChange={setLocationFilter} />
+        {/* Floating Location Filter - stays at top while header scrolls away */}
+        <div className="sticky top-0 z-40">
+          <LocationFilter value={locationFilter} onChange={setLocationFilter} />
+        </div>
 
         {isLoading ? (
           <div className="py-12">

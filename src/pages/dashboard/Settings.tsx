@@ -13,9 +13,17 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/integrations/supabase/client';
 import { useCoachTeams } from '@/hooks/useTeams';
 import { locations } from '@/data/locations';
+import { API_BASE_URL } from '@/config/api';
+
+const getAuthHeaders = () => {
+  const token = localStorage.getItem('authToken');
+  return {
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  };
+};
 
 const profileSchema = z.object({
   full_name: z.string().min(2, 'Full name is required'),
@@ -91,13 +99,17 @@ const SettingsPage = () => {
       emailForm.setValue('backup_email_3', (primaryTeam as any).backup_email_3 || '');
 
       // Fetch verifications
-      const { data } = await supabase
-        .from('backup_email_verifications')
-        .select('*')
-        .eq('team_id', primaryTeam.id);
-      
-      if (data) {
-        setVerifications(data);
+      try {
+        const response = await fetch(`${API_BASE_URL}/teams/${primaryTeam.id}/backup-email-verifications`, {
+          headers: getAuthHeaders(),
+        });
+        if (response.ok) {
+          const data = await response.json();
+          setVerifications(data);
+        }
+      } catch (error) {
+        // If endpoint doesn't exist yet, set empty verifications
+        setVerifications([]);
       }
     };
 
@@ -108,24 +120,28 @@ const SettingsPage = () => {
     if (!coach) return;
 
     setLoading(true);
-    const { error } = await supabase
-      .from('coaches')
-      .update(data)
-      .eq('id', coach.id);
+    try {
+      const response = await fetch(`${API_BASE_URL}/coaches/profile`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(data),
+      });
 
-    setLoading(false);
+      if (!response.ok) {
+        throw new Error('Failed to update profile');
+      }
 
-    if (error) {
+      await refreshCoach();
+      toast({ title: 'Profile updated successfully!' });
+    } catch (error: any) {
       toast({
         title: 'Error',
         description: error.message,
         variant: 'destructive',
       });
-      return;
+    } finally {
+      setLoading(false);
     }
-
-    await refreshCoach();
-    toast({ title: 'Profile updated successfully!' });
   };
 
   const onSaveBackupEmails = async (data: BackupEmailForm) => {
@@ -135,59 +151,16 @@ const SettingsPage = () => {
     }
 
     setSavingEmails(true);
-    
+
     try {
-      // Update team with backup emails
-      const { error: updateError } = await supabase
-        .from('teams')
-        .update({
-          backup_email_1: data.backup_email_1 || null,
-          backup_email_2: data.backup_email_2 || null,
-          backup_email_3: data.backup_email_3 || null,
-        })
-        .eq('id', primaryTeam.id);
+      const response = await fetch(`${API_BASE_URL}/teams/${primaryTeam.id}/backup-emails`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(data),
+      });
 
-      if (updateError) throw updateError;
-
-      // Create/update verification records for each email
-      const emails = [
-        { email: data.backup_email_1, slot: 1 },
-        { email: data.backup_email_2, slot: 2 },
-        { email: data.backup_email_3, slot: 3 },
-      ].filter(e => e.email);
-
-      for (const { email, slot } of emails) {
-        const existing = verifications.find(v => v.email_slot === slot);
-        
-        if (!existing || existing.email !== email) {
-          // Delete old verification if email changed
-          if (existing) {
-            await supabase
-              .from('backup_email_verifications')
-              .delete()
-              .eq('id', existing.id);
-          }
-          
-          // Create new verification
-          await supabase
-            .from('backup_email_verifications')
-            .upsert({
-              team_id: primaryTeam.id,
-              email: email!,
-              email_slot: slot,
-              is_verified: false,
-            }, { onConflict: 'team_id,email_slot' });
-        }
-      }
-
-      // Refresh verifications
-      const { data: newVerifications } = await supabase
-        .from('backup_email_verifications')
-        .select('*')
-        .eq('team_id', primaryTeam.id);
-      
-      if (newVerifications) {
-        setVerifications(newVerifications);
+      if (!response.ok) {
+        throw new Error('Failed to update backup emails');
       }
 
       toast({ title: 'Backup emails saved!', description: 'Verification emails will be sent.' });

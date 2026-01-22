@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import LiveMatchControl from './dashboard/LiveMatchControl';
 import { Play, Calendar, Plus, Minus, Pause, Square, Trophy, Timer, Target, AlertTriangle, ArrowRightLeft, Flag, Hand, Shield, Trash2, Send } from 'lucide-react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
@@ -10,23 +11,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCoachTeams } from '@/hooks/useTeams';
-import { useMatches, useMatch, useUpdateMatch, useRealtimeMatches, useMatchEvents, useCreateMatchEvent, useDeleteMatchEvent } from '@/hooks/useMatches';
+import { useMatches, useMatch, useUpdateMatch, useStartMatch, useMatchEvents, useCreateMatchEvent, useDeleteMatchEvent, useFinishMatch } from '@/hooks/useMatches';
 import { useTeamPlayers } from '@/hooks/usePlayers';
 import { cn } from '@/lib/utils';
 import type { EventType } from '@/types';
 
 const EVENT_TYPES: { type: EventType; label: string; icon: any; color: string }[] = [
   { type: 'goal', label: 'Goal', icon: Target, color: 'bg-green-500' },
+  { type: 'penalty_goal', label: 'Penalty Goal', icon: Target, color: 'bg-blue-500' },
   { type: 'own_goal', label: 'Own Goal', icon: Target, color: 'bg-red-500' },
   { type: 'yellow_card', label: 'Yellow', icon: AlertTriangle, color: 'bg-yellow-500' },
   { type: 'red_card', label: 'Red', icon: AlertTriangle, color: 'bg-red-600' },
   { type: 'substitution', label: 'Sub', icon: ArrowRightLeft, color: 'bg-blue-500' },
-  { type: 'shot_on_target', label: 'Shot On', icon: Target, color: 'bg-emerald-500' },
-  { type: 'shot_off_target', label: 'Shot Off', icon: Target, color: 'bg-gray-500' },
-  { type: 'foul', label: 'Foul', icon: Hand, color: 'bg-orange-500' },
-  { type: 'corner', label: 'Corner', icon: Flag, color: 'bg-purple-500' },
-  { type: 'save', label: 'Save', icon: Shield, color: 'bg-cyan-500' },
-  { type: 'assist', label: 'Assist', icon: ArrowRightLeft, color: 'bg-indigo-500' },
 ];
 
 const Dashboard = () => {
@@ -38,15 +34,14 @@ const Dashboard = () => {
   const [selectedEventType, setSelectedEventType] = useState<EventType | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
 
-  const { coach, user } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
 
-  useRealtimeMatches();
-
-  const { data: myTeams, isLoading: loadingTeams } = useCoachTeams(coach?.id || '');
-  const { data: liveMatches, isLoading: loadingLive } = useMatches('live');
-  const { data: upcomingMatches, isLoading: loadingUpcoming } = useMatches('scheduled');
+  const { data: myTeams, isLoading: loadingTeams } = useCoachTeams(user?.id || '');
+  const { data: liveMatches, isLoading: loadingLive } = useMatches({ status: 'live' });
+  const { data: upcomingMatches, isLoading: loadingUpcoming } = useMatches({ status: 'scheduled' });
   
+  const startMatch = useStartMatch();
   const updateMatch = useUpdateMatch();
   const createEvent = useCreateMatchEvent();
   const deleteEvent = useDeleteMatchEvent();
@@ -55,42 +50,55 @@ const Dashboard = () => {
   const myUpcomingMatches = upcomingMatches?.filter(m => teamIds.includes(m.home_team_id) || teamIds.includes(m.away_team_id)) || [];
 
   const { data: selectedMatch, refetch: refetchMatch } = useMatch(selectedMatchId || '');
-  const { data: matchEvents } = useMatchEvents(selectedMatchId || '');
+  const { data: matchEventsData } = useMatchEvents(selectedMatchId || '');
+  const events = matchEventsData?.events || [];
   const { data: homePlayers } = useTeamPlayers(selectedMatch?.home_team_id || '');
   const { data: awayPlayers } = useTeamPlayers(selectedMatch?.away_team_id || '');
 
-  // Timer effect
+  // Timer effect - calculate current minute based on started_at
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
     
-    if (isRunning && selectedMatch?.status === 'live') {
-      interval = setInterval(() => {
-        setCurrentMinute(prev => {
-          const newMinute = prev + 1;
-          if (newMinute % 1 === 0) {
-            updateMatch.mutate({ id: selectedMatchId!, current_minute: newMinute });
-          }
-          return newMinute;
-        });
-      }, 60000);
+    if (selectedMatch?.status === 'live' && selectedMatch.started_at) {
+      const updateTimer = () => {
+        const startedAt = new Date(selectedMatch.started_at!);
+        const now = new Date();
+        const elapsedMinutes = Math.floor((now.getTime() - startedAt.getTime()) / 60000) + 1; // +1 because we start at minute 1
+        setCurrentMinute(elapsedMinutes);
+      };
+      
+      // Update immediately
+      updateTimer();
+      
+      // Update every minute
+      interval = setInterval(updateTimer, 60000);
     }
     
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isRunning, selectedMatch?.status, selectedMatchId]);
+  }, [selectedMatch?.status, selectedMatch?.started_at]);
 
   // Sync current minute from match data
   useEffect(() => {
     if (selectedMatch) {
-      setCurrentMinute(selectedMatch.current_minute || 0);
+      if (selectedMatch.status === 'live' && selectedMatch.started_at) {
+        // For live matches, calculate current minute from started_at
+        const startedAt = new Date(selectedMatch.started_at);
+        const now = new Date();
+        const elapsedMinutes = Math.floor((now.getTime() - startedAt.getTime()) / 60000) + 1;
+        setCurrentMinute(elapsedMinutes);
+      } else {
+        // For non-live matches, use stored value
+        setCurrentMinute(selectedMatch.current_minute || 0);
+      }
       setIsRunning(selectedMatch.status === 'live');
     }
   }, [selectedMatch]);
 
   const handleStartMatch = async (matchId: string) => {
     try {
-      await updateMatch.mutateAsync({ id: matchId, status: 'live', current_minute: 1 });
+      await startMatch.mutateAsync(matchId);
       setSelectedMatchId(matchId);
       setIsRunning(true);
       setCurrentMinute(1);
@@ -105,12 +113,13 @@ const Dashboard = () => {
     toast({ title: isRunning ? 'Timer paused' : 'Timer resumed' });
   };
 
+  const finishMatch = useFinishMatch();
+
   const handleEndMatch = async () => {
     if (!selectedMatchId) return;
     try {
-      await updateMatch.mutateAsync({ id: selectedMatchId, status: 'finished' });
-      setIsRunning(false);
-      setSelectedMatchId(null);
+      await finishMatch.mutateAsync(selectedMatchId);
+      // Let React Query invalidation and `useFinishMatch` handle refreshing state
       toast({ title: 'Match ended!' });
     } catch (error: any) {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
@@ -154,8 +163,8 @@ const Dashboard = () => {
     
     try {
       await updateMatch.mutateAsync({
-        id: selectedMatch.id,
-        [team === 'home' ? 'home_score' : 'away_score']: newScore
+        matchId: selectedMatch.id,
+        data: { [team === 'home' ? 'home_score' : 'away_score']: newScore }
       });
     } catch (error: any) {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
@@ -171,7 +180,7 @@ const Dashboard = () => {
     const newMinute = currentMinute + 1;
     setCurrentMinute(newMinute);
     if (selectedMatchId) {
-      updateMatch.mutate({ id: selectedMatchId, current_minute: newMinute });
+      updateMatch.mutate({ matchId: selectedMatchId, data: { current_minute: newMinute } });
     }
   };
 
@@ -179,7 +188,7 @@ const Dashboard = () => {
     const newMinute = Math.max(0, currentMinute - 1);
     setCurrentMinute(newMinute);
     if (selectedMatchId) {
-      updateMatch.mutate({ id: selectedMatchId, current_minute: newMinute });
+      updateMatch.mutate({ matchId: selectedMatchId, data: { current_minute: newMinute } });
     }
   };
 
@@ -317,6 +326,7 @@ const Dashboard = () => {
                   Add Event
                 </Button>
               </div>
+              
             </div>
           </div>
 
@@ -394,11 +404,11 @@ const Dashboard = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {!matchEvents || matchEvents.length === 0 ? (
+              {!events || events.length === 0 ? (
                 <p className="text-center text-muted-foreground py-6">No events recorded yet</p>
               ) : (
                 <div className="space-y-3">
-                  {matchEvents.map(event => {
+                  {events.map(event => {
                     const eventConfig = EVENT_TYPES.find(e => e.type === event.event_type);
                     const isHomeTeam = event.team_id === selectedMatch.home_team_id;
                     
@@ -432,12 +442,7 @@ const Dashboard = () => {
                           className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                           onClick={async () => {
                             try {
-                              await deleteEvent.mutateAsync({
-                                eventId: event.id,
-                                matchId: event.match_id,
-                                eventType: event.event_type,
-                                teamId: event.team_id
-                              });
+                              await deleteEvent.mutateAsync(event.id);
                               toast({ title: 'Event deleted', description: 'The event has been removed' });
                               refetchMatch();
                             } catch (error: any) {
@@ -539,7 +544,7 @@ const Dashboard = () => {
       <div className="space-y-6">
         <div className="bg-gradient-to-r from-primary/10 to-accent/10 rounded-lg border p-4 sm:p-6">
           <h1 className="text-xl sm:text-2xl font-bold">
-            Welcome, {coach?.full_name?.split(' ')[0] || 'Coach'}! 👋
+            Welcome, {user?.full_name?.split(' ')[0] || 'Coach'}! 👋
           </h1>
           <p className="text-muted-foreground mt-1">Manage your live matches and update statistics in real-time.</p>
         </div>
@@ -628,4 +633,4 @@ const Dashboard = () => {
   );
 };
 
-export default Dashboard;
+export default LiveMatchControl;

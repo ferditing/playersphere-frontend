@@ -50,16 +50,11 @@ const StatBar = ({ label, homeValue, awayValue }: StatBarProps) => {
 const getEventIcon = (type: string) => {
   switch (type) {
     case 'goal': return '⚽';
+    case 'penalty_goal': return '⚽💰';
     case 'own_goal': return '🔴⚽';
     case 'yellow_card': return '🟨';
     case 'red_card': return '🟥';
     case 'substitution': return '🔄';
-    case 'shot_on_target': return '🎯';
-    case 'shot_off_target': return '❌';
-    case 'corner': return '📐';
-    case 'foul': return '⚠️';
-    case 'save': return '🧤';
-    case 'assist': return '👟';
     default: return '•';
   }
 };
@@ -80,18 +75,20 @@ const MatchDetailModal = ({ match, open, onClose }: MatchDetailModalProps) => {
   const getEventCount = (teamEvents: MatchEvent[], type: string) => 
     teamEvents.filter(e => e.event_type === type).length;
 
-  const homeShots = getEventCount(homeEvents, 'shot_on_target') + getEventCount(homeEvents, 'shot_off_target');
-  const awayShots = getEventCount(awayEvents, 'shot_on_target') + getEventCount(awayEvents, 'shot_off_target');
-  const homeShotsOnTarget = getEventCount(homeEvents, 'shot_on_target');
-  const awayShotsOnTarget = getEventCount(awayEvents, 'shot_on_target');
-  const homeCorners = getEventCount(homeEvents, 'corner');
-  const awayCorners = getEventCount(awayEvents, 'corner');
-  const homeFouls = getEventCount(homeEvents, 'foul');
-  const awayFouls = getEventCount(awayEvents, 'foul');
+  const homeGoals = getEventCount(homeEvents, 'goal') + getEventCount(homeEvents, 'penalty_goal');
+  const awayGoals = getEventCount(awayEvents, 'goal') + getEventCount(awayEvents, 'penalty_goal');
+  const homeOwnGoals = getEventCount(homeEvents, 'own_goal');
+  const awayOwnGoals = getEventCount(awayEvents, 'own_goal');
   const homeYellows = getEventCount(homeEvents, 'yellow_card');
   const awayYellows = getEventCount(awayEvents, 'yellow_card');
   const homeReds = getEventCount(homeEvents, 'red_card');
   const awayReds = getEventCount(awayEvents, 'red_card');
+  const homeSubs = getEventCount(homeEvents, 'substitution');
+  const awaySubs = getEventCount(awayEvents, 'substitution');
+
+  // Mock possession (can be calculated from events or stored separately)
+  const homePossession = 50 + Math.floor(Math.random() * 20) - 10;
+  const awayPossession = 100 - homePossession;
 
   // Mock possession (can be calculated from events or stored separately)
   const homePossession = 50 + Math.floor(Math.random() * 20) - 10;
@@ -219,10 +216,9 @@ const MatchDetailModal = ({ match, open, onClose }: MatchDetailModalProps) => {
                     </div>
                   </div>
 
-                  <StatBar label="Total Shots" homeValue={homeShots} awayValue={awayShots} />
-                  <StatBar label="Shots on Target" homeValue={homeShotsOnTarget} awayValue={awayShotsOnTarget} />
-                  <StatBar label="Corners" homeValue={homeCorners} awayValue={awayCorners} />
-                  <StatBar label="Fouls" homeValue={homeFouls} awayValue={awayFouls} />
+                  <StatBar label="Goals" homeValue={homeGoals} awayValue={awayGoals} />
+                  <StatBar label="Own Goals" homeValue={homeOwnGoals} awayValue={awayOwnGoals} />
+                  <StatBar label="Substitutions" homeValue={homeSubs} awayValue={awaySubs} />
                   
                   {/* Cards */}
                   <div className="flex justify-between items-center py-2">

@@ -40,7 +40,7 @@ const AuthLayout = ({ children }: AuthLayoutProps) => {
               </span>
             </Link>
 
-            {/* Desktop Navigation */}
+            {/* Desktop Navigation (visible on md+) */}
             <nav className="hidden md:flex items-center gap-2">
               {navItems.map(({ path, label }) => (
                 <a key={path} href={path} onClick={(e) => handleNavClick(e, path)}>
@@ -60,28 +60,33 @@ const AuthLayout = ({ children }: AuthLayoutProps) => {
           </div>
         </div>
 
-        {/* Mobile Navigation */}
-        <div className="md:hidden border-t bg-background/50">
-          <div className="container mx-auto px-4 py-2">
-            <div className="nav-scroll">
-              {navItems.map(({ path, label }) => (
-                <a key={path} href={path} onClick={(e) => handleNavClick(e, path)}>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className={`whitespace-nowrap rounded-full px-4 ${
-                      location.pathname === path 
-                        ? 'bg-primary text-primary-foreground' 
-                        : 'bg-card border border-border'
-                    }`}
+        {/* Bottom fixed phone-style navigation for auth pages (mobile only) */}
+        <main className="pb-28" />
+        <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden pointer-events-auto">
+          <div className="w-full max-w-3xl mx-auto px-4">
+            <div className="bg-card/95 backdrop-blur-sm border border-border rounded-t-2xl shadow-lg flex justify-between items-center py-2 px-3">
+              {navItems.map(({ path, label, icon: Icon }) => {
+                const active = location.pathname === path;
+                return (
+                  <a
+                    key={path}
+                    href={path}
+                    onClick={(e) => handleNavClick(e, path)}
+                    className={
+                      `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-md transition-colors ${
+                        active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+                      }`
+                    }
+                    aria-label={label}
                   >
-                    {label}
-                  </Button>
-                </a>
-              ))}
+                    <Icon className={`h-6 w-6 ${active ? 'text-primary' : ''}`} />
+                    <span className="text-[11px] font-medium">{label}</span>
+                  </a>
+                );
+              })}
             </div>
           </div>
-        </div>
+        </nav>
       </header>
 
       {/* Main Content - Render immediately without animations */}

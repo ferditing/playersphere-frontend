@@ -1,141 +1,139 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { User, Session } from '@supabase/supabase-js';
-import { supabase } from '@/integrations/supabase/client';
-import type { Coach } from '@/types';
+import { API_BASE_URL } from '../config/api';
+import { AuthUser, LoginCredentials, SignupData } from '../types';
 
 interface AuthContextType {
-  user: User | null;
-  session: Session | null;
-  coach: Coach | null;
+  user: AuthUser | null;
+  coach: AuthUser | null; // Alias for user
+  login: (credentials: LoginCredentials) => Promise<void>;
+  signIn: (email: string, password: string) => Promise<{ error?: any }>; // Alias for login
+  signup: (email: string, password: string, data: any) => Promise<{ error?: any }>;
+  logout: () => Promise<void>;
+  signOut: () => Promise<void>; // Alias for logout
   loading: boolean;
-  signUp: (email: string, password: string, coachData: Omit<Coach, 'id' | 'user_id' | 'created_at' | 'updated_at'>) => Promise<{ error: Error | null }>;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
-  signOut: () => Promise<void>;
   refreshCoach: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
-  const [coach, setCoach] = useState<Coach | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const fetchCoach = async (userId: string) => {
-    const { data, error } = await supabase
-      .from('coaches')
-      .select('*')
-      .eq('user_id', userId)
-      .maybeSingle();
-
-    if (error) {
-      console.error('Error fetching coach:', error);
-      return null;
-    }
-    return data as Coach | null;
-  };
-
-  const refreshCoach = async () => {
-    if (user) {
-      const coachData = await fetchCoach(user.id);
-      setCoach(coachData);
-    }
-  };
-
-  useEffect(() => {
-    // Set up auth state listener FIRST
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      
-      if (session?.user) {
-        // Defer coach fetch to avoid blocking
-        setTimeout(async () => {
-          const coachData = await fetchCoach(session.user.id);
-          setCoach(coachData);
-        }, 0);
-      } else {
-        setCoach(null);
-      }
-      
-      setLoading(false);
-    });
-
-    // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      
-      if (session?.user) {
-        fetchCoach(session.user.id).then(setCoach);
-      }
-      
-      setLoading(false);
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  const signUp = async (
-    email: string, 
-    password: string, 
-    coachData: Omit<Coach, 'id' | 'user_id' | 'created_at' | 'updated_at'>
-  ) => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: window.location.origin
-      }
-    });
-
-    if (error) return { error };
-
-    if (data.user) {
-      const { error: coachError } = await supabase
-        .from('coaches')
-        .insert({
-          user_id: data.user.id,
-          ...coachData
-        });
-
-      if (coachError) {
-        return { error: coachError };
-      }
-
-      const newCoach = await fetchCoach(data.user.id);
-      setCoach(newCoach);
-    }
-
-    return { error: null };
-  };
-
-  const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    return { error };
-  };
-
-  const signOut = async () => {
-    await supabase.auth.signOut();
-    setCoach(null);
-  };
-
-  return (
-    <AuthContext.Provider value={{ user, session, coach, loading, signUp, signIn, signOut, refreshCoach }}>
-      {children}
-    </AuthContext.Provider>
-  );
-}
-
-export function useAuth() {
+export const useAuth = () => {
   const context = useContext(AuthContext);
-  if (context === undefined) {
+  if (!context) {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
-}
+};
+
+export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const checkAuth = async () => {
+    const token = localStorage.getItem('authToken');
+    if (token) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/auth/me`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+        if (response.ok) {
+          const userData = await response.json();
+          setUser(userData);
+        } else {
+          localStorage.removeItem('authToken');
+        }
+      } catch (error) {
+        console.error('Auth check failed:', error);
+        localStorage.removeItem('authToken');
+      }
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    checkAuth();
+  }, []);
+
+  const login = async (credentials: LoginCredentials) => {
+    const response = await fetch(`${API_BASE_URL}/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(credentials),
+    });
+    if (!response.ok) {
+      throw new Error('Login failed');
+    }
+    const data = await response.json();
+    localStorage.setItem('authToken', data.token);
+    setUser(data.user);
+  };
+
+  const signIn = async (email: string, password: string) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password }),
+      });
+      if (!response.ok) {
+        const errorData = await response.json();
+        return { error: { message: errorData.error || 'Login failed' } };
+      }
+      const data = await response.json();
+      localStorage.setItem('authToken', data.token);
+      setUser(data.user);
+      return {};
+    } catch (error: any) {
+      return { error: { message: 'Network error occurred' } };
+    }
+  };
+
+  const signup = async (email: string, password: string, data: any) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/signup`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email,
+          password,
+          ...data,
+        }),
+      });
+      if (!response.ok) {
+        const errorData = await response.json();
+        return { error: { message: errorData.error || 'Signup failed' } };
+      }
+      const result = await response.json();
+      console.log(response.status, result);
+      localStorage.setItem('authToken', result.token);
+      setUser(result.user);
+      return {};
+    } catch (error) {
+      return { error: { message: 'Network error occurred' } };
+    }
+  };
+
+  const logout = async () => {
+    localStorage.removeItem('authToken');
+    setUser(null);
+  };
+
+  const signOut = logout; // Alias
+
+  const refreshCoach = async () => {
+    await checkAuth();
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, coach: user, login, signIn, signup, logout, signOut, loading, refreshCoach }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};

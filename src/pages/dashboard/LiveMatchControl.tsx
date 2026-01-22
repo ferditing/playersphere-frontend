@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -19,22 +20,17 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCoachTeams } from '@/hooks/useTeams';
 import { useTeamPlayers } from '@/hooks/usePlayers';
-import { useMatches, useMatch, useMatchEvents, useUpdateMatch, useCreateMatchEvent, useRealtimeMatches } from '@/hooks/useMatches';
+import { useMatches, useMatch, useMatchEvents, useFinishMatch, useStartMatch, useCreateMatchEvent, useUpdateMatch, useDeleteMatchEvent } from '@/hooks/useMatches';
 import { cn } from '@/lib/utils';
 import type { Match, EventType, Player } from '@/types';
 
 const EVENT_TYPES: { type: EventType; label: string; icon: any; color: string }[] = [
   { type: 'goal', label: 'Goal', icon: Target, color: 'bg-green-500' },
+  { type: 'penalty_goal', label: 'Penalty Goal', icon: Target, color: 'bg-blue-500' },
   { type: 'own_goal', label: 'Own Goal', icon: Target, color: 'bg-red-500' },
-  { type: 'assist', label: 'Assist', icon: Trophy, color: 'bg-blue-500' },
   { type: 'yellow_card', label: 'Yellow Card', icon: AlertTriangle, color: 'bg-yellow-500' },
   { type: 'red_card', label: 'Red Card', icon: AlertTriangle, color: 'bg-red-600' },
   { type: 'substitution', label: 'Substitution', icon: RefreshCw, color: 'bg-purple-500' },
-  { type: 'shot_on_target', label: 'Shot on Target', icon: Target, color: 'bg-emerald-500' },
-  { type: 'shot_off_target', label: 'Shot off Target', icon: Target, color: 'bg-gray-500' },
-  { type: 'corner', label: 'Corner', icon: Target, color: 'bg-orange-500' },
-  { type: 'foul', label: 'Foul', icon: AlertTriangle, color: 'bg-amber-500' },
-  { type: 'save', label: 'Save', icon: Target, color: 'bg-cyan-500' },
 ];
 
 const LiveMatchControl = () => {
@@ -46,60 +42,74 @@ const LiveMatchControl = () => {
   const [selectedEventType, setSelectedEventType] = useState<EventType | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
 
-  const { coach, user } = useAuth();
+  const { user: coach } = useAuth();
   const { toast } = useToast();
-
-  useRealtimeMatches();
+  const queryClient = useQueryClient();
 
   const { data: myTeams } = useCoachTeams(coach?.id || '');
-  const { data: liveMatches, isLoading: loadingLive } = useMatches('live');
-  const { data: upcomingMatches, isLoading: loadingUpcoming } = useMatches('scheduled');
+  const { data: liveMatches, isLoading: loadingLive } = useMatches({ status: 'live' });
+  const { data: upcomingMatches, isLoading: loadingUpcoming } = useMatches({ status: 'scheduled' });
   
-  const updateMatch = useUpdateMatch();
+  const finishMatch = useFinishMatch();
+  const startMatch = useStartMatch();
   const createEvent = useCreateMatchEvent();
+  const deleteEvent = useDeleteMatchEvent();
+  const updateMatch = useUpdateMatch();
 
   const teamIds = myTeams?.map(t => t.id) || [];
   const myLiveMatches = liveMatches?.filter(m => teamIds.includes(m.home_team_id) || teamIds.includes(m.away_team_id)) || [];
   const myUpcomingMatches = upcomingMatches?.filter(m => teamIds.includes(m.home_team_id) || teamIds.includes(m.away_team_id)) || [];
 
   const { data: selectedMatch, refetch: refetchMatch } = useMatch(selectedMatchId || '');
-  const { data: matchEvents } = useMatchEvents(selectedMatchId || '');
+  const { data: matchEventsData } = useMatchEvents(selectedMatchId || '');
+  const events = matchEventsData?.events || [];
   const { data: homePlayers } = useTeamPlayers(selectedMatch?.home_team_id || '');
   const { data: awayPlayers } = useTeamPlayers(selectedMatch?.away_team_id || '');
 
-  // Timer effect
+  // Timer effect - calculate current minute based on started_at
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
     
-    if (isRunning && selectedMatch?.status === 'live') {
-      interval = setInterval(() => {
-        setCurrentMinute(prev => {
-          const newMinute = prev + 1;
-          // Update match every minute
-          if (newMinute % 1 === 0) {
-            updateMatch.mutate({ id: selectedMatchId!, current_minute: newMinute });
-          }
-          return newMinute;
-        });
-      }, 60000); // 1 minute interval
+    if (selectedMatch?.status === 'live' && selectedMatch.started_at) {
+      const updateTimer = () => {
+        const startedAt = new Date(selectedMatch.started_at!);
+        const now = new Date();
+        const elapsedMinutes = Math.floor((now.getTime() - startedAt.getTime()) / 60000) + 1; // +1 because we start at minute 1
+        setCurrentMinute(elapsedMinutes);
+      };
+      
+      // Update immediately
+      updateTimer();
+      
+      // Update every minute
+      interval = setInterval(updateTimer, 60000);
     }
     
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isRunning, selectedMatch?.status, selectedMatchId]);
+  }, [selectedMatch?.status, selectedMatch?.started_at]);
 
   // Sync current minute from match data
   useEffect(() => {
     if (selectedMatch) {
-      setCurrentMinute(selectedMatch.current_minute || 0);
+      if (selectedMatch.status === 'live' && selectedMatch.started_at) {
+        // For live matches, calculate current minute from started_at
+        const startedAt = new Date(selectedMatch.started_at);
+        const now = new Date();
+        const elapsedMinutes = Math.floor((now.getTime() - startedAt.getTime()) / 60000) + 1;
+        setCurrentMinute(elapsedMinutes);
+      } else {
+        // For non-live matches, use stored value
+        setCurrentMinute(selectedMatch.current_minute || 0);
+      }
       setIsRunning(selectedMatch.status === 'live');
     }
   }, [selectedMatch]);
 
   const handleStartMatch = async (matchId: string) => {
     try {
-      await updateMatch.mutateAsync({ id: matchId, status: 'live', current_minute: 1 });
+      await startMatch.mutateAsync(matchId);
       setSelectedMatchId(matchId);
       setIsRunning(true);
       setCurrentMinute(1);
@@ -117,11 +127,11 @@ const LiveMatchControl = () => {
   const handleEndMatch = async () => {
     if (!selectedMatchId) return;
     try {
-      await updateMatch.mutateAsync({ id: selectedMatchId, status: 'finished' });
-      setIsRunning(false);
-      setSelectedMatchId(null);
+      await finishMatch.mutateAsync(selectedMatchId);
+      // Let React Query invalidation handle refetching and state updates
       toast({ title: 'Match ended!' });
     } catch (error: any) {
+      console.error('Error ending match:', error);
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
     }
   };
@@ -163,8 +173,8 @@ const LiveMatchControl = () => {
     
     try {
       await updateMatch.mutateAsync({
-        id: selectedMatch.id,
-        [team === 'home' ? 'home_score' : 'away_score']: newScore
+        matchId: selectedMatch.id,
+        data: { [team === 'home' ? 'home_score' : 'away_score']: newScore }
       });
     } catch (error: any) {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
@@ -210,62 +220,89 @@ const LiveMatchControl = () => {
 
             {/* Match Score */}
             <div className="grid grid-cols-3 gap-4 items-center">
+              {/* Quick Event Buttons */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-sm">Quick Actions</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <p className="text-xs text-muted-foreground font-medium">
+                        {selectedMatch.home_team?.name}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {EVENT_TYPES.map(eventType => (
+                          <Button
+                            key={`home-${eventType.type}`}
+                            size="sm"
+                            variant="outline"
+                            className="text-xs"
+                            onClick={() => {
+                              setSelectedTeam('home');
+                              setSelectedEventType(eventType.type);
+                              setEventDialogOpen(true);
+                            }}
+                          >
+                            <div className={cn("w-2 h-2 rounded-full mr-1", eventType.color)} />
+                            {eventType.label}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <p className="text-xs text-muted-foreground font-medium">
+                        {selectedMatch.away_team?.name}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {EVENT_TYPES.map(eventType => (
+                          <Button
+                            key={`away-${eventType.type}`}
+                            size="sm"
+                            variant="outline"
+                            className="text-xs"
+                            onClick={() => {
+                              setSelectedTeam('away');
+                              setSelectedEventType(eventType.type);
+                              setEventDialogOpen(true);
+                            }}
+                          >
+                            <div className={cn("w-2 h-2 rounded-full mr-1", eventType.color)} />
+                            {eventType.label}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
               {/* Home Team */}
               <div className="text-center">
-                <div className="w-16 h-16 mx-auto rounded-full bg-primary/20 flex items-center justify-center mb-2">
+                <div className="w-16 h-16 mx-auto rounded-full bg-secondary/20 flex items-center justify-center mb-2">
                   <span className="font-display text-xl">
                     {selectedMatch.home_team?.name?.slice(0, 2).toUpperCase()}
                   </span>
                 </div>
-                <h3 className="font-bold text-lg truncate">{selectedMatch.home_team?.name}</h3>
+                <h3 className="font-bold text-lg truncate">
+                  {selectedMatch.home_team?.name}
+                </h3>
                 <div className="flex items-center justify-center gap-2 mt-2">
-                  <Button 
-                    size="icon" 
-                    variant="outline" 
-                    className="h-8 w-8"
-                    onClick={() => handleScoreChange('home', -1)}
-                  >
+                  <Button size="icon" variant="outline" onClick={() => handleScoreChange('home', -1)}>
                     <Minus className="h-4 w-4" />
                   </Button>
-                  <span className="text-4xl font-bold w-12 text-center">{selectedMatch.home_score || 0}</span>
-                  <Button 
-                    size="icon" 
-                    variant="outline" 
-                    className="h-8 w-8"
-                    onClick={() => handleScoreChange('home', 1)}
-                  >
+                  <span className="text-4xl font-bold w-12 text-center">
+                    {selectedMatch.home_score || 0}
+                  </span>
+                  <Button size="icon" variant="outline" onClick={() => handleScoreChange('home', 1)}>
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
-                <Button 
-                  className="mt-3" 
-                  size="sm"
-                  onClick={() => openEventDialog('home')}
-                >
+                <Button className="mt-3" size="sm" onClick={() => openEventDialog('home')}>
                   <Plus className="h-4 w-4 mr-1" />
                   Add Event
                 </Button>
-              </div>
-
-              {/* VS / Controls */}
-              <div className="flex flex-col items-center gap-4">
-                <span className="text-2xl font-bold text-muted-foreground">VS</span>
-                <div className="flex gap-2">
-                  <Button 
-                    size="icon" 
-                    variant={isRunning ? 'secondary' : 'default'}
-                    onClick={handlePauseResume}
-                  >
-                    {isRunning ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
-                  </Button>
-                  <Button 
-                    size="icon" 
-                    variant="destructive"
-                    onClick={handleEndMatch}
-                  >
-                    <Square className="h-5 w-5" />
-                  </Button>
-                </div>
               </div>
 
               {/* Away Team */}
@@ -275,31 +312,21 @@ const LiveMatchControl = () => {
                     {selectedMatch.away_team?.name?.slice(0, 2).toUpperCase()}
                   </span>
                 </div>
-                <h3 className="font-bold text-lg truncate">{selectedMatch.away_team?.name}</h3>
+                <h3 className="font-bold text-lg truncate">
+                  {selectedMatch.away_team?.name}
+                </h3>
                 <div className="flex items-center justify-center gap-2 mt-2">
-                  <Button 
-                    size="icon" 
-                    variant="outline" 
-                    className="h-8 w-8"
-                    onClick={() => handleScoreChange('away', -1)}
-                  >
+                  <Button size="icon" variant="outline" onClick={() => handleScoreChange('away', -1)}>
                     <Minus className="h-4 w-4" />
                   </Button>
-                  <span className="text-4xl font-bold w-12 text-center">{selectedMatch.away_score || 0}</span>
-                  <Button 
-                    size="icon" 
-                    variant="outline" 
-                    className="h-8 w-8"
-                    onClick={() => handleScoreChange('away', 1)}
-                  >
+                  <span className="text-4xl font-bold w-12 text-center">
+                    {selectedMatch.away_score || 0}
+                  </span>
+                  <Button size="icon" variant="outline" onClick={() => handleScoreChange('away', 1)}>
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
-                <Button 
-                  className="mt-3" 
-                  size="sm"
-                  onClick={() => openEventDialog('away')}
-                >
+                <Button className="mt-3" size="sm" onClick={() => openEventDialog('away')}>
                   <Plus className="h-4 w-4 mr-1" />
                   Add Event
                 </Button>
@@ -316,17 +343,17 @@ const LiveMatchControl = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {!matchEvents || matchEvents.length === 0 ? (
+              {!events || events.length === 0 ? (
                 <p className="text-center text-muted-foreground py-6">No events recorded yet</p>
               ) : (
                 <div className="space-y-3">
-                  {matchEvents.map(event => {
+                  {events.map(event => {
                     const eventConfig = EVENT_TYPES.find(e => e.type === event.event_type);
                     const isHomeTeam = event.team_id === selectedMatch.home_team_id;
-                    
+
                     return (
-                      <div 
-                        key={event.id} 
+                      <div
+                        key={event.id}
                         className={cn(
                           "flex items-center gap-3 p-3 rounded-lg border",
                           isHomeTeam ? "bg-primary/5" : "bg-secondary/5"
@@ -348,6 +375,24 @@ const LiveMatchControl = () => {
                         <span className="text-sm text-muted-foreground">
                           {isHomeTeam ? selectedMatch.home_team?.name : selectedMatch.away_team?.name}
                         </span>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                          onClick={async () => {
+                            try {
+                              await deleteEvent.mutateAsync(event.id);
+                              toast({ title: 'Event deleted', description: 'The event has been removed' });
+                              refetchMatch();
+                            } catch (error: any) {
+                              toast({ title: 'Error', description: error.message, variant: 'destructive' });
+                            }
+                          }}
+                        >
+                          <svg className="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M20 7L9 18M9 7l11 11" />
+                          </svg>
+                        </Button>
                       </div>
                     );
                   })}
@@ -364,7 +409,7 @@ const LiveMatchControl = () => {
                   Add Event - {selectedTeam === 'home' ? selectedMatch.home_team?.name : selectedMatch.away_team?.name}
                 </DialogTitle>
               </DialogHeader>
-              
+
               <div className="space-y-4">
                 <div>
                   <label className="text-sm font-medium mb-2 block">Event Type *</label>
@@ -385,7 +430,7 @@ const LiveMatchControl = () => {
                           "w-8 h-8 rounded-full mx-auto mb-1 flex items-center justify-center",
                           eventType.color
                         )}>
-                          <eventType.icon className="h-4 w-4 text-white" />
+                          {React.createElement(eventType.icon, { className: "h-4 w-4 text-white" })}
                         </div>
                         <span className="text-xs">{eventType.label}</span>
                       </button>
@@ -418,8 +463,8 @@ const LiveMatchControl = () => {
                   <Button variant="outline" className="flex-1" onClick={() => setEventDialogOpen(false)}>
                     Cancel
                   </Button>
-                  <Button 
-                    className="flex-1" 
+                  <Button
+                    className="flex-1"
                     onClick={handleAddEvent}
                     disabled={!selectedEventType || createEvent.isPending}
                   >
@@ -522,7 +567,7 @@ const LiveMatchControl = () => {
                       <Button 
                         className="w-full"
                         onClick={() => handleStartMatch(match.id)}
-                        disabled={updateMatch.isPending}
+                        disabled={startMatch.isPending}
                       >
                         <Play className="h-4 w-4 mr-2" />
                         Start Match

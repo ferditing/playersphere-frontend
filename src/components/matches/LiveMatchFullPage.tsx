@@ -14,22 +14,17 @@ import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 import { useTeamPlayers } from '@/hooks/usePlayers';
-import { useMatchEvents, useUpdateMatch, useCreateMatchEvent, useDeleteMatchEvent } from '@/hooks/useMatches';
+import { useMatchEvents, useUpdateMatch, useCreateMatchEvent, useDeleteMatchEvent, useFinishMatch } from '@/hooks/useMatches';
 import { cn } from '@/lib/utils';
 import type { Match, EventType, MatchEvent } from '@/types';
 
 const EVENT_TYPES: { type: EventType; label: string; icon: any; color: string }[] = [
   { type: 'goal', label: 'Goal', icon: Target, color: 'bg-green-500' },
+  { type: 'penalty_goal', label: 'Penalty Goal', icon: Target, color: 'bg-blue-500' },
   { type: 'own_goal', label: 'Own Goal', icon: Target, color: 'bg-red-500' },
-  { type: 'assist', label: 'Assist', icon: Trophy, color: 'bg-blue-500' },
   { type: 'yellow_card', label: 'Yellow Card', icon: AlertTriangle, color: 'bg-yellow-500' },
   { type: 'red_card', label: 'Red Card', icon: AlertTriangle, color: 'bg-red-600' },
   { type: 'substitution', label: 'Substitution', icon: RefreshCw, color: 'bg-purple-500' },
-  { type: 'shot_on_target', label: 'Shot on Target', icon: Target, color: 'bg-emerald-500' },
-  { type: 'shot_off_target', label: 'Shot off Target', icon: Target, color: 'bg-gray-500' },
-  { type: 'corner', label: 'Corner', icon: Flag, color: 'bg-orange-500' },
-  { type: 'foul', label: 'Foul', icon: AlertTriangle, color: 'bg-amber-500' },
-  { type: 'save', label: 'Save', icon: Target, color: 'bg-cyan-500' },
 ];
 
 const WEATHER_OPTIONS = ['Clear', 'Cloudy', 'Rainy', 'Windy', 'Hot', 'Cold'];
@@ -59,6 +54,7 @@ export const LiveMatchFullPage = ({ match, onBack, onMatchUpdate }: LiveMatchFul
   const updateMatch = useUpdateMatch();
   const createEvent = useCreateMatchEvent();
   const deleteEvent = useDeleteMatchEvent();
+  const finishMatch = useFinishMatch();
   const { data: matchEvents, refetch: refetchEvents } = useMatchEvents(match.id);
   const { data: homePlayers } = useTeamPlayers(match.home_team_id);
   const { data: awayPlayers } = useTeamPlayers(match.away_team_id);
@@ -71,26 +67,17 @@ export const LiveMatchFullPage = ({ match, onBack, onMatchUpdate }: LiveMatchFul
     const countByType = (events: MatchEvent[], type: EventType) => 
       events.filter(e => e.event_type === type).length;
 
-    const homeShotsOn = countByType(homeEvents, 'shot_on_target');
-    const homeShotsOff = countByType(homeEvents, 'shot_off_target');
-    const awayShotsOn = countByType(awayEvents, 'shot_on_target');
-    const awayShotsOff = countByType(awayEvents, 'shot_off_target');
-
     return {
-      homeTotalShots: homeShotsOn + homeShotsOff + (match.home_score || 0),
-      awayTotalShots: awayShotsOn + awayShotsOff + (match.away_score || 0),
-      homeShotsOnTarget: homeShotsOn + (match.home_score || 0),
-      awayShotsOnTarget: awayShotsOn + (match.away_score || 0),
-      homeCorners: countByType(homeEvents, 'corner'),
-      awayCorners: countByType(awayEvents, 'corner'),
-      homeFouls: countByType(homeEvents, 'foul'),
-      awayFouls: countByType(awayEvents, 'foul'),
+      homeGoals: countByType(homeEvents, 'goal') + countByType(homeEvents, 'penalty_goal'),
+      awayGoals: countByType(awayEvents, 'goal') + countByType(awayEvents, 'penalty_goal'),
+      homeOwnGoals: countByType(homeEvents, 'own_goal'),
+      awayOwnGoals: countByType(awayEvents, 'own_goal'),
       homeYellowCards: countByType(homeEvents, 'yellow_card'),
       awayYellowCards: countByType(awayEvents, 'yellow_card'),
       homeRedCards: countByType(homeEvents, 'red_card'),
       awayRedCards: countByType(awayEvents, 'red_card'),
-      homeSaves: countByType(awayEvents, 'save'),
-      awaySaves: countByType(homeEvents, 'save'),
+      homeSubstitutions: countByType(homeEvents, 'substitution'),
+      awaySubstitutions: countByType(awayEvents, 'substitution'),
     };
   }, [matchEvents, match]);
 
@@ -169,6 +156,13 @@ export const LiveMatchFullPage = ({ match, onBack, onMatchUpdate }: LiveMatchFul
     }
   }, [match]);
 
+  // Stop timer when match finishes (status OR explicit ended_at)
+  useEffect(() => {
+    if (match?.status === 'finished' || !!match?.ended_at) {
+      setIsRunning(false);
+    }
+  }, [match?.status, match?.ended_at]);
+
   const handlePauseResume = () => {
     const newState = !isRunning;
     setIsRunning(newState);
@@ -183,11 +177,7 @@ export const LiveMatchFullPage = ({ match, onBack, onMatchUpdate }: LiveMatchFul
 
   const handleEndMatch = async () => {
     try {
-      await updateMatch.mutateAsync({ 
-        id: match.id, 
-        status: 'finished',
-        current_minute: currentMinute 
-      });
+      await finishMatch.mutateAsync(match.id);
       setIsRunning(false);
       toast({ title: 'Match ended!' });
       onBack();
@@ -457,11 +447,11 @@ export const LiveMatchFullPage = ({ match, onBack, onMatchUpdate }: LiveMatchFul
 
                 {/* Stats Grid */}
                 {[
-                  { label: 'Total Shots', home: stats.homeTotalShots, away: stats.awayTotalShots },
-                  { label: 'Shots on Target', home: stats.homeShotsOnTarget, away: stats.awayShotsOnTarget },
-                  { label: 'Corners', home: stats.homeCorners, away: stats.awayCorners },
-                  { label: 'Fouls', home: stats.homeFouls, away: stats.awayFouls },
-                  { label: 'Saves', home: stats.homeSaves, away: stats.awaySaves },
+                  { label: 'Goals', home: stats.homeGoals, away: stats.awayGoals },
+                  { label: 'Own Goals', home: stats.homeOwnGoals, away: stats.awayOwnGoals },
+                  { label: 'Yellow Cards', home: stats.homeYellowCards, away: stats.awayYellowCards },
+                  { label: 'Red Cards', home: stats.homeRedCards, away: stats.awayRedCards },
+                  { label: 'Substitutions', home: stats.homeSubstitutions, away: stats.awaySubstitutions },
                 ].map(stat => (
                   <div key={stat.label} className="flex items-center justify-between py-2 border-b last:border-0">
                     <span className="font-bold text-lg w-12 text-center">{stat.home}</span>

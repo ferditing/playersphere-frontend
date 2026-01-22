@@ -53,7 +53,7 @@ const Signup = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
-  const { signUp } = useAuth();
+  const { signup } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -121,7 +121,7 @@ const Signup = () => {
     const cityParts = [data.subcounty, data.ward, data.village].filter(Boolean);
     const city = cityParts.length > 0 ? cityParts.join(', ') : undefined;
 
-    const { error } = await signUp(data.email, data.password, {
+    const { error } = await signup(data.email, data.password, {
       full_name: data.full_name,
       phone: data.phone,
       whatsapp_number: data.whatsapp_number || data.phone,

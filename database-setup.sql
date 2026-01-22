@@ -13,16 +13,11 @@ CREATE TYPE match_status AS ENUM ('scheduled', 'live', 'finished', 'cancelled');
 -- Match event types enum
 CREATE TYPE event_type AS ENUM (
   'goal', 
+  'penalty_goal',
   'own_goal', 
   'yellow_card', 
   'red_card', 
-  'substitution', 
-  'shot_on_target', 
-  'shot_off_target', 
-  'foul', 
-  'corner', 
-  'save', 
-  'assist'
+  'substitution'
 );
 
 -- Match interest status enum

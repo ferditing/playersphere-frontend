@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
-import { useMatch, useMatchEvents, useRealtimeMatches } from '@/hooks/useMatches';
+import { useMatch, useMatchEvents } from '@/hooks/useMatches';
 import { useAutoRefresh } from '@/hooks/useAutoRefresh';
 import { cn } from '@/lib/utils';
 import type { MatchEvent } from '@/types';
@@ -16,16 +16,11 @@ import type { MatchEvent } from '@/types';
 const getEventIcon = (type: string) => {
   switch (type) {
     case 'goal': return '⚽';
+    case 'penalty_goal': return '⚽💰';
     case 'own_goal': return '🔴⚽';
     case 'yellow_card': return '🟨';
     case 'red_card': return '🟥';
     case 'substitution': return '🔄';
-    case 'shot_on_target': return '🎯';
-    case 'shot_off_target': return '❌';
-    case 'corner': return '📐';
-    case 'foul': return '⚠️';
-    case 'save': return '🧤';
-    case 'assist': return '👟';
     default: return '•';
   }
 };
@@ -64,14 +59,14 @@ const LiveMatchView = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   
-  // Enable realtime updates
-  useRealtimeMatches();
-  
   // Auto-refresh every 3 seconds for live stats
   useAutoRefresh(3000);
   
   const { data: match, isLoading: loadingMatch } = useMatch(id || '');
-  const { data: events, isLoading: loadingEvents } = useMatchEvents(id || '');
+  const { data: matchEventsData, isLoading: loadingEvents } = useMatchEvents(id || '');
+  
+  // Extract events from the response
+  const events = matchEventsData?.events || [];
 
   if (loadingMatch) {
     return (
@@ -105,18 +100,16 @@ const LiveMatchView = () => {
   const getEventCount = (teamEvents: MatchEvent[], type: string) => 
     teamEvents.filter(e => e.event_type === type).length;
 
-  const homeShots = getEventCount(homeEvents, 'shot_on_target') + getEventCount(homeEvents, 'shot_off_target') + (match.home_score || 0);
-  const awayShots = getEventCount(awayEvents, 'shot_on_target') + getEventCount(awayEvents, 'shot_off_target') + (match.away_score || 0);
-  const homeShotsOnTarget = getEventCount(homeEvents, 'shot_on_target') + (match.home_score || 0);
-  const awayShotsOnTarget = getEventCount(awayEvents, 'shot_on_target') + (match.away_score || 0);
-  const homeCorners = getEventCount(homeEvents, 'corner');
-  const awayCorners = getEventCount(awayEvents, 'corner');
-  const homeFouls = getEventCount(homeEvents, 'foul');
-  const awayFouls = getEventCount(awayEvents, 'foul');
+  const homeGoals = getEventCount(homeEvents, 'goal') + getEventCount(homeEvents, 'penalty_goal');
+  const awayGoals = getEventCount(awayEvents, 'goal') + getEventCount(awayEvents, 'penalty_goal');
+  const homeOwnGoals = getEventCount(homeEvents, 'own_goal');
+  const awayOwnGoals = getEventCount(awayEvents, 'own_goal');
   const homeYellows = getEventCount(homeEvents, 'yellow_card');
   const awayYellows = getEventCount(awayEvents, 'yellow_card');
   const homeReds = getEventCount(homeEvents, 'red_card');
   const awayReds = getEventCount(awayEvents, 'red_card');
+  const homeSubs = getEventCount(homeEvents, 'substitution');
+  const awaySubs = getEventCount(awayEvents, 'substitution');
 
   // Calculate possession based on events
   const totalEvents = (events?.length || 0);
@@ -267,10 +260,9 @@ const LiveMatchView = () => {
                     </div>
 
                     <div className="space-y-4">
-                      <StatBar label="Total Shots" homeValue={homeShots} awayValue={awayShots} />
-                      <StatBar label="Shots on Target" homeValue={homeShotsOnTarget} awayValue={awayShotsOnTarget} />
-                      <StatBar label="Corners" homeValue={homeCorners} awayValue={awayCorners} />
-                      <StatBar label="Fouls" homeValue={homeFouls} awayValue={awayFouls} />
+                      <StatBar label="Goals" homeValue={homeGoals} awayValue={awayGoals} />
+                      <StatBar label="Own Goals" homeValue={homeOwnGoals} awayValue={awayOwnGoals} />
+                      <StatBar label="Substitutions" homeValue={homeSubs} awayValue={awaySubs} />
                     </div>
                     
                     {/* Cards */}

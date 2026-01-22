@@ -45,7 +45,7 @@ type TeamForm = z.infer<typeof teamSchema>;
 const TeamsPage = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTeam, setEditingTeam] = useState<string | null>(null);
-  const { coach } = useAuth();
+  const { user: coach } = useAuth();
   const { toast } = useToast();
 
   const { data: teams, isLoading } = useCoachTeams(coach?.id || '');
@@ -86,7 +86,7 @@ const TeamsPage = () => {
       };
 
       if (editingTeam) {
-        await updateTeam.mutateAsync({ id: editingTeam, ...teamData });
+        await updateTeam.mutateAsync({ teamId: editingTeam, data: teamData });
         toast({ title: 'Team updated successfully!' });
       } else {
         await createTeam.mutateAsync(teamData);

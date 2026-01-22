@@ -17,8 +17,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
-import { useCoachTeams, useTeams } from '@/hooks/useTeams';
-import { useMatches, useUpdateMatch, useRealtimeMatches } from '@/hooks/useMatches';
+import { useCoachTeams, usePublicTeams } from '@/hooks/useTeams';
+import { useMatches, useUpdateMatch, useStartMatch, useFinishMatch } from '@/hooks/useMatches';
 import { useCreateMatchInterest } from '@/hooks/useMatchInterests';
 
 const matchInterestSchema = z.object({
@@ -33,19 +33,19 @@ type MatchInterestForm = z.infer<typeof matchInterestSchema>;
 
 const MatchesPage = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
-  const { coach, user } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
 
-  useRealtimeMatches();
-
-  const { data: myTeams } = useCoachTeams(coach?.id || '');
-  const { data: allTeams } = useTeams();
-  const { data: liveMatches, isLoading: loadingLive } = useMatches('live');
-  const { data: upcomingMatches, isLoading: loadingUpcoming } = useMatches('scheduled');
-  const { data: pastMatches, isLoading: loadingPast } = useMatches('finished');
+  const { data: myTeams } = useCoachTeams(user?.id || '');
+  const { data: allTeams } = usePublicTeams();
+  const { data: liveMatches, isLoading: loadingLive } = useMatches({ status: 'live' });
+  const { data: upcomingMatches, isLoading: loadingUpcoming } = useMatches({ status: 'scheduled' });
+  const { data: pastMatches, isLoading: loadingPast } = useMatches({ status: 'finished' });
   
   const createInterest = useCreateMatchInterest();
   const updateMatch = useUpdateMatch();
+  const finishMatch = useFinishMatch();
+  const startMatch = useStartMatch();
 
   const teamIds = myTeams?.map(t => t.id) || [];
   const myLiveMatches = liveMatches?.filter(m => teamIds.includes(m.home_team_id) || teamIds.includes(m.away_team_id)) || [];
@@ -69,7 +69,7 @@ const MatchesPage = () => {
   const onSubmit = async (data: MatchInterestForm) => {
     try {
       await createInterest.mutateAsync({
-        requesting_coach_id: coach!.id,
+        requesting_coach_id: user!.id,
         requesting_team_id: data.requesting_team_id,
         target_team_id: data.target_team_id,
         proposed_date: new Date(data.proposed_date).toISOString(),
@@ -93,7 +93,7 @@ const MatchesPage = () => {
 
   const handleStartMatch = async (matchId: string) => {
     try {
-      await updateMatch.mutateAsync({ id: matchId, status: 'live', current_minute: 1 });
+      await startMatch.mutateAsync(matchId);
       toast({ title: 'Match started!' });
     } catch (error: any) {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
@@ -102,7 +102,7 @@ const MatchesPage = () => {
 
   const handleEndMatch = async (matchId: string) => {
     try {
-      await updateMatch.mutateAsync({ id: matchId, status: 'finished' });
+      await finishMatch.mutateAsync(matchId);
       toast({ title: 'Match ended!' });
     } catch (error: any) {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });

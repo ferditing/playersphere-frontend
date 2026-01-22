@@ -3,6 +3,7 @@ export interface Coach {
   id: string;
   user_id: string;
   full_name: string;
+  email?: string;
   phone: string;
   whatsapp_number?: string;
   country: string;
@@ -65,6 +66,7 @@ export interface Match {
   city?: string;
   competition?: string;
   current_minute: number;
+  started_at?: string;
   created_by?: string;
   created_at: string;
   updated_at: string;
@@ -78,9 +80,10 @@ export interface Match {
   half_time_notified?: boolean;
   full_time_notified?: boolean;
   is_auto_timer?: boolean;
+  ended_at?: string;
 }
 
-export type EventType = 'goal' | 'own_goal' | 'yellow_card' | 'red_card' | 'substitution' | 'shot_on_target' | 'shot_off_target' | 'foul' | 'corner' | 'save' | 'assist';
+export type EventType = 'goal' | 'penalty_goal' | 'own_goal' | 'yellow_card' | 'red_card' | 'substitution';
 
 export interface MatchEvent {
   id: string;
@@ -148,4 +151,63 @@ export interface LocationFilter {
   county?: string;
   constituency?: string;
   ward?: string;
+}
+// Auth Types
+export interface AuthUser {
+  id: string;
+  full_name: string;
+  email?: string;
+  phone: string;
+  whatsapp_number?: string;
+  country: string;
+  region?: string;
+  city?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LoginCredentials {
+  email: string;
+  password: string;
+}
+
+export interface SignupData {
+  full_name: string;
+  phone: string;
+  whatsapp_number?: string;
+  password: string;
+  country: string;
+  region?: string;
+  city?: string;
+}
+
+// Filter Types
+export interface MatchFilters {
+  status?: MatchStatus;
+  date?: string;
+  team?: string;
+  competition?: string;
+  region?: string;
+  city?: string;
+}
+
+export interface PlayerFilters {
+  age_group?: string;
+  position?: string;
+  team?: string;
+  region?: string;
+  city?: string;
+}
+
+export interface TeamFilters {
+  region?: string;
+  city?: string;
+  team_type?: string;
+}
+
+export interface StatsFilters {
+  season?: string;
+  competition?: string;
+  team?: string;
+  player?: string;
 }

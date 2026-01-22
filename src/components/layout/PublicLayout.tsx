@@ -52,8 +52,8 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      {/* Header */}
-      <header className="sticky top-0 z-50 bg-card border-b shadow-card">
+      {/* Header (scrolls away on public pages to give more space) */}
+      <header className="bg-card border-b shadow-card">
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
@@ -63,7 +63,7 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
               </span>
             </a>
 
-            {/* Desktop Navigation */}
+            {/* Desktop Navigation (visible on md+) */}
             <nav className="hidden md:flex items-center gap-2">
               {navItems.map(({ path, label }) => (
                 <a key={path} href={path} onClick={(e) => handleNavClick(e, path)}>
@@ -121,32 +121,11 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
           </div>
         </div>
 
-        {/* Mobile Navigation Scroll */}
-        <div className="md:hidden border-t bg-background/50">
-          <div className="container mx-auto px-4 py-2">
-            <div className="nav-scroll">
-              {navItems.map(({ path, label }) => (
-                <a key={path} href={path} onClick={(e) => handleNavClick(e, path)}>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className={`whitespace-nowrap rounded-full px-4 ${
-                      location.pathname === path 
-                        ? 'bg-primary text-primary-foreground' 
-                        : 'bg-card border border-border'
-                    }`}
-                  >
-                    {label}
-                  </Button>
-                </a>
-              ))}
-            </div>
-          </div>
-        </div>
+        {/* Top mobile nav removed: public nav lives in bottom fixed nav */}
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 container mx-auto px-4 py-6">
+      {/* Main Content (add bottom padding to avoid fixed bottom nav overlap) */}
+      <main className="flex-1 container mx-auto px-4 py-6 pb-28">
         {children}
       </main>
 
@@ -156,6 +135,33 @@ const PublicLayout = ({ children }: PublicLayoutProps) => {
           <p className="text-xs text-muted-foreground">© 2024 PlayerSphere. All rights reserved.</p>
         </div>
       </footer>
+
+      {/* Fixed bottom phone-style navigation (mobile only) */}
+      <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden pointer-events-auto">
+        <div className="w-full max-w-3xl mx-auto px-4">
+          <div className="bg-card/95 backdrop-blur-sm border border-border rounded-t-2xl shadow-lg flex justify-between items-center py-2 px-3">
+            {navItems.map(({ path, label, icon: Icon }) => {
+              const active = location.pathname === path;
+              return (
+                <a
+                  key={path}
+                  href={path}
+                  onClick={(e) => handleNavClick(e, path)}
+                  className={
+                    `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-md transition-colors ${
+                      active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+                    }`
+                  }
+                  aria-label={label}
+                >
+                  <Icon className={`h-6 w-6 ${active ? 'text-primary' : ''}`} />
+                  <span className="text-[11px] font-medium">{label}</span>
+                </a>
+              );
+            })}
+          </div>
+        </div>
+      </nav>
     </div>
   );
 };

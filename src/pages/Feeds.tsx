@@ -6,7 +6,7 @@ import LocationFilter from '@/components/shared/LocationFilter';
 import MatchListItem from '@/components/matches/MatchListItem';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import EmptyState from '@/components/shared/EmptyState';
-import { useMatches, useRealtimeMatches } from '@/hooks/useMatches';
+import { useMatches } from '@/hooks/useMatches';
 import { useAutoRefresh } from '@/hooks/useAutoRefresh';
 import type { Match } from '@/types';
 
@@ -14,17 +14,36 @@ const Feeds = () => {
   const navigate = useNavigate();
   const [locationFilter, setLocationFilter] = useState<{ county?: string; constituency?: string; ward?: string }>({});
   
-  // Enable realtime updates
-  useRealtimeMatches();
-  
   // Auto-refresh every 3 seconds
   useAutoRefresh(3000);
 
-  const { data: liveMatches, isLoading: loadingLive } = useMatches('live');
-  const { data: upcomingMatches, isLoading: loadingUpcoming } = useMatches('scheduled');
-  const { data: pastMatches, isLoading: loadingPast } = useMatches('finished');
+  console.log('About to call useMatches for live');
+  const { data: liveMatches, isLoading: loadingLive } = useMatches({ status: 'live' });
+  console.log('About to call useMatches for scheduled');
+  const { data: upcomingMatches, isLoading: loadingUpcoming } = useMatches({ status: 'scheduled' });
+  console.log('About to call useMatches for finished');
+  const { data: pastMatches, isLoading: loadingPast } = useMatches({ status: 'finished' });
+
+  console.log('Feeds data:', { liveMatches, upcomingMatches, pastMatches });
+  console.log('Past matches count:', pastMatches?.length || 0);
+  console.log('Past matches details:', pastMatches);
 
   const isLoading = loadingLive || loadingUpcoming || loadingPast;
+  const now = new Date();
+
+  // Client-side stricter classification to avoid duplicates across sections
+  const safeLiveMatches = (liveMatches || []).filter(m => m.status === 'live' && !!m.started_at);
+  const safeUpcomingMatches = (upcomingMatches || []).filter(m => {
+    // treat as upcoming only if scheduled and start time is in the future
+    const start = new Date(m.match_date);
+    return m.status === 'scheduled' && start > now;
+  });
+  const safePastMatches = (pastMatches || []).filter(m => {
+    console.log('Filtering match:', m.id, 'status:', m.status, 'type:', typeof m.status);
+    return m.status === 'finished' || !!m.ended_at;
+  });
+  
+  console.log('Filtered matches:', { safeLiveMatches, safeUpcomingMatches, safePastMatches });
 
   const handleMatchClick = (match: Match) => {
     // Force URL update in browser
@@ -35,8 +54,10 @@ const Feeds = () => {
   return (
     <PublicLayout>
       <div className="space-y-6">
-        {/* Location Filter */}
-        <LocationFilter value={locationFilter} onChange={setLocationFilter} />
+        {/* Floating Location Filter - stays at top while header scrolls away */}
+        <div className="sticky top-0 z-40">
+          <LocationFilter value={locationFilter} onChange={setLocationFilter} />
+        </div>
 
         {isLoading ? (
           <div className="py-12">
@@ -45,17 +66,17 @@ const Feeds = () => {
         ) : (
           <div className="space-y-8">
             {/* Live Matches Section */}
-            {liveMatches && liveMatches.length > 0 && (
+            {safeLiveMatches.length > 0 && (
               <section className="space-y-3">
                 <h2 className="text-lg font-bold flex items-center gap-2">
                   <Radio className="h-5 w-5 text-destructive animate-pulse" />
                   Live Matches
                   <span className="ml-2 text-xs font-normal bg-destructive/10 text-destructive px-2 py-0.5 rounded-full">
-                    {liveMatches.length} live
+                    {safeLiveMatches.length} live
                   </span>
                 </h2>
                 <div className="space-y-2">
-                  {liveMatches.map((match) => (
+                  {safeLiveMatches.map((match) => (
                     <MatchListItem 
                       key={match.id} 
                       match={match} 
@@ -72,9 +93,9 @@ const Feeds = () => {
                 <Calendar className="h-5 w-5 text-primary" />
                 Upcoming Matches
               </h2>
-              {upcomingMatches && upcomingMatches.length > 0 ? (
+              {safeUpcomingMatches && safeUpcomingMatches.length > 0 ? (
                 <div className="space-y-2">
-                  {upcomingMatches.slice(0, 10).map((match) => (
+                  {safeUpcomingMatches.slice(0, 10).map((match) => (
                     <MatchListItem 
                       key={match.id} 
                       match={match} 
@@ -97,9 +118,9 @@ const Feeds = () => {
                 <Trophy className="h-5 w-5 text-accent" />
                 Recent Results
               </h2>
-              {pastMatches && pastMatches.length > 0 ? (
+              {safePastMatches && safePastMatches.length > 0 ? (
                 <div className="space-y-2">
-                  {pastMatches.slice(0, 10).map((match) => (
+                  {safePastMatches.slice(0, 10).map((match) => (
                     <MatchListItem 
                       key={match.id} 
                       match={match} 
